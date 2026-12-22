@@ -3,6 +3,7 @@
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RecordApiUsage;
+use App\Http\Middleware\RefuseListInput;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SignOutSuspended;
 use App\Http\Middleware\ThrottleAccountRequests;
@@ -42,6 +43,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->web(append: [
+            // Card 6362: before anything reads the account forms' fields.
+            RefuseListInput::class,
             // Card 5532: per-IP limits on sign-up and "forgot password".
             ThrottleAccountRequests::class,
             SignOutSuspended::class,
