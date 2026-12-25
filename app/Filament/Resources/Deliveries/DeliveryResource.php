@@ -161,8 +161,9 @@ class DeliveryResource extends Resource
                 TernaryFilter::make('flagged')
                     ->label('Flagged')
                     ->queries(
-                        true: fn (Builder $q) => $q->where(fn (Builder $q) => $q->where('flagged', true)->orWhereNotNull('hub_flag_reason')),
-                        false: fn (Builder $q) => $q->where('flagged', false)->whereNull('hub_flag_reason'),
+                        // Filament passes the query by the name $query: another name gets an empty builder, and the filter does nothing.
+                        true: fn (Builder $query) => $query->where(fn (Builder $q) => $q->where('flagged', true)->orWhereNotNull('hub_flag_reason')),
+                        false: fn (Builder $query) => $query->where('flagged', false)->whereNull('hub_flag_reason'),
                     ),
                 TernaryFilter::make('hidden')
                     ->label('Hidden by the driver'),
