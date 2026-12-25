@@ -132,6 +132,11 @@ class AdminPanelTest extends TestCase
             ->assertCanNotSeeTableRecords([$clean, $hidden]);
 
         Livewire::test(ListDeliveries::class)
+            ->filterTable('flagged', false)
+            ->assertCanSeeTableRecords([$clean, $hidden])
+            ->assertCanNotSeeTableRecords([$appFlag, $hubFlag]);
+
+        Livewire::test(ListDeliveries::class)
             ->filterTable('hidden', true)
             ->assertCanSeeTableRecords([$hidden])
             ->assertCanNotSeeTableRecords([$clean, $appFlag]);
