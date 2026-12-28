@@ -61,7 +61,8 @@ class E2ESeeder extends Seeder
             'cargo_name' => 'Fish',
             'distance_km' => 530,
             'income' => 24000,
-            'completed_at' => now()->subHours(3),
+            // In this week on a Monday just after midnight too: the leaderboard opens on the week.
+            'completed_at' => now('UTC')->subHours(3)->max(now('UTC')->startOfWeek()),
         ]);
 
         LiveStatus::query()->create([
