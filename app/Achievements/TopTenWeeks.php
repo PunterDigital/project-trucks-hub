@@ -127,6 +127,10 @@ final class TopTenWeeks
         }
 
         if ($first && self::$pending !== []) {
+            // Rolled back (#7424): start afresh, or no later change in this process is forgotten.
+            DB::afterRollBack(function () {
+                self::$pending = [];
+            });
             DB::afterCommit(function () {
                 $weeks = array_keys(self::$pending);
                 self::$pending = [];
