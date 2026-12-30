@@ -623,6 +623,9 @@ without a full build.
   sync's backlog doesn't flood the channel; joining (open join or accepted application); a new
   event (`<t:…:F>` so Discord shows the reader's time). `allowed_mentions` is empty: names never
   ping anyone. Needs the queue worker (#4762); without it posts wait in `jobs`.
+- Every value a user typed goes through `DiscordWebhook::plain()` before `field()` (#7435): it
+  escapes Discord's Markdown and stops web addresses from becoming links. Only news posts keep
+  their Markdown (owners and managers write them). A new embed must do the same.
 - The privacy page says members' jobs go to the company's Discord even from a private profile.
 - E2E (`discord.spec.ts`): Dina Discord saves, sees "…wxyz", removes. The test button isn't
   clicked (it would call Discord); PHPUnit covers it with `Http::fake`.
