@@ -14,6 +14,7 @@ use App\Models\CompanyInvite;
 use App\Models\CompanyMember;
 use App\Models\CompanyPost;
 use App\Models\CompanyRank;
+use App\Models\CompanyRemoval;
 use App\Models\Delivery;
 use App\Models\User;
 use App\Support\ApplicationQuestions;
@@ -24,6 +25,7 @@ use App\Support\CompanyAwards;
 use App\Support\CompanyGoals;
 use App\Support\CompanyMemberStats;
 use App\Support\CompanyRanks;
+use App\Support\CompanyRoster;
 use App\Support\Feed;
 use App\Support\ImageStore;
 use App\Support\LinkPreview;
@@ -145,6 +147,7 @@ class CompanyController extends Controller
             'viewer' => fn () => [
                 'signedIn' => $viewer !== null,
                 'inOtherCompany' => $viewer?->membership !== null && $role === null,
+                'removed' => $viewer !== null && $role === null && CompanyRoster::wasRemoved($company, $viewer),
                 'pendingApplication' => ($pending = $application())?->id,
                 // The applicant sees their own answers (#5222); managers see everyone's.
                 'pendingAnswers' => $pending->answers ?? [],
@@ -278,6 +281,9 @@ class CompanyController extends Controller
             // Invite links (#5221): live ones only, never a token.
             'invites' => $company->invites()->usable()->with('creator')->latest()->get()
                 ->map(fn (CompanyInvite $i) => $i->summary())->values()->all(),
+            // Removed drivers (#7475), who can't rejoin by themselves.
+            'removals' => $company->removals()->with('user')->latest('updated_at')->latest('id')->get()
+                ->map(fn (CompanyRemoval $r) => $r->summary())->values()->all(),
             'isOwner' => $company->roleOf($request->user()) === CompanyRole::Owner,
         ]);
     }

@@ -748,6 +748,12 @@ that logs in uses its own seeded account (a sixth `erin` login broke `sync.spec`
   can't both take a single-use link's last use; if the join then fails (they joined
   elsewhere meanwhile) `release()` gives it back. A member of the company opening its link
   uses nothing. Only live links are listed (`scopeUsable`).
+- Leaving, being removed, dropping to driver or deleting the account revokes the live links
+  that person made (`CompanyRoster::revokeInvitesOf`). Every removal (company or staff) goes
+  through `CompanyRoster::remove()`, which also writes a `company_removals` row (#7475): open
+  joining and invite links refuse that driver until a manager accepts their application or
+  clicks "Let back in" (edit page `#removals`). Leaving by yourself writes no row. A new way
+  into a company must check `CompanyRoster::wasRemoved()`.
 - E2E (`invites.spec.ts`): Ivy Invite owns Invite Only Freight (closed); Ian Invitee joins
   with a single-use link, Gwen Guest signs in from the invite page. Revoke uses `confirm()`:
   `page.once('dialog', d => d.accept())`.

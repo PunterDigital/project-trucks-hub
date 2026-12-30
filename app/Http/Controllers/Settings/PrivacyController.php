@@ -9,6 +9,7 @@ use App\Models\CompanyApplication;
 use App\Models\CompanyAward;
 use App\Models\CompanyEvent;
 use App\Models\CompanyPost;
+use App\Models\CompanyRemoval;
 use App\Models\Delivery;
 use App\Models\DeliveryComment;
 use App\Models\DeliveryKudos;
@@ -109,6 +110,17 @@ class PrivacyController extends Controller
                     'status' => $a->getAttribute('status'),
                     'created_at' => $a->created_at?->toIso8601String(),
                     'decided_at' => $a->getAttribute('decided_at')?->toIso8601String(),
+                ])
+                ->all(),
+            // Companies that removed them and haven't let them back in (#7475).
+            'removed_from_companies' => CompanyRemoval::query()
+                ->with('company')
+                ->where('user_id', $user->id)
+                ->orderBy('id')
+                ->get()
+                ->map(fn (CompanyRemoval $r) => [
+                    'company' => $r->company->name,
+                    'removed_at' => $r->updated_at?->toIso8601String(),
                 ])
                 ->all(),
             // Kudos and comments the driver gave on jobs (#4646).

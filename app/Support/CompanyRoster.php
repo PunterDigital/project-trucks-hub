@@ -7,6 +7,7 @@ use App\Enums\ApplicationStatus;
 use App\Enums\CompanyRole;
 use App\Models\Company;
 use App\Models\CompanyApplication;
+use App\Models\CompanyMember;
 use App\Models\User;
 use App\Notifications\HubNotice;
 use Illuminate\Database\Eloquent\Collection;
@@ -44,6 +45,36 @@ class CompanyRoster
         Progress::refresh($user->unsetRelation('membership'));
 
         return true;
+    }
+
+    /**
+     * Takes a member out for good (#7475): their invite links are revoked, and they can't join
+     * again by themselves until an owner or manager lets them. Returns the number of links revoked.
+     */
+    public static function remove(CompanyMember $member, ?User $by = null): int
+    {
+        return DB::transaction(function () use ($member, $by) {
+            $member->company->removals()->updateOrCreate(['user_id' => $member->user_id], ['removed_by' => $by?->id]);
+            $member->delete();
+
+            return self::revokeInvitesOf($member->company, $member->user);
+        });
+    }
+
+    /** Revokes the live invite links `$user` made for the company; returns how many. */
+    public static function revokeInvitesOf(Company $company, User $user): int
+    {
+        return $company->invites()->usable()->where('created_by', $user->id)->update(['revoked_at' => now()]);
+    }
+
+    public static function wasRemoved(Company $company, User $user): bool
+    {
+        return $company->removals()->where('user_id', $user->id)->exists();
+    }
+
+    public static function removedMessage(): string
+    {
+        return __('You were removed from this company. Ask its owner or a manager to let you back in.');
     }
 
     /** Tells the owner and the company's Discord that `$user` joined without an application. */

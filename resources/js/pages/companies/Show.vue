@@ -86,6 +86,7 @@ const props = defineProps<{
     viewer: {
         signedIn: boolean;
         inOtherCompany: boolean;
+        removed: boolean;
         pendingApplication: number | null;
         pendingAnswers: ApplicationAnswer[];
     };
@@ -289,6 +290,16 @@ function leaveCompany() {
                         class="text-sm text-muted-foreground"
                     >
                         You're in another company.
+                    </p>
+                    <p
+                        v-else-if="
+                            viewer.removed && company.recruitment === 'open'
+                        "
+                        class="text-sm text-muted-foreground"
+                        data-test="removed"
+                    >
+                        You were removed from this company. Its owner or a
+                        manager can let you back in.
                     </p>
                     <Form
                         v-else-if="company.recruitment === 'open'"
