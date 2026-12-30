@@ -42,6 +42,11 @@ without a full build.
   limit is per **in-game** hour (`game_duration_min`, sent by ProjectTrucks 0.11+); every job
   also gets a 3,000 km per real hour limit, the only one for older apps. Before this every
   recorded job was flagged; the migration re-ran the checks once (`JobChecks::recheckSpeedFlags`).
+  #7462: a job with km but `duration_sec` 0 fails whatever its game time is. `game_duration_min`
+  is clock time in the game, sleep and ferries included, so its ratio to real time legitimately
+  passes 20: the limit is `max_game_time_scale` (40) plus `game_time_skip_min` (3 days). The
+  hourly limit looks at every hour around the job and skips other held, flagged or reviewed
+  jobs, so a re-sync of a good batch holds nothing new.
 - Game figures (#5227): `game_revenue`, `earned_xp`, `cargo_damage`, `costs` (the job's
   tolls + fines + fares) and `cancel_penalty` are optional in the sync API (ProjectTrucks
   0.12+ with scs-telemetry), null otherwise. `income` stays the offered (declared) income;
