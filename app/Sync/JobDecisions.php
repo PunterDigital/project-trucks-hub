@@ -135,9 +135,9 @@ class JobDecisions
             'review' => $rejected ? $job->review : null,
             'review_note' => $rejected ? $job->review_note : null,
             'reviewed_at' => $rejected ? $job->reviewed_at?->toDateTimeString() : null,
-            'staff_hidden' => $job->staff_hidden,
+            'staff_hidden' => (bool) $job->staff_hidden,
             'hub_flag_reason' => $job->hub_flag_reason,
-            'hub_held' => $job->hub_held,
+            'hub_held' => (bool) $job->hub_held,
             'created_at' => now()->toDateTimeString(),
         ];
     }
