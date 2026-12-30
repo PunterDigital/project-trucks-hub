@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { Form, Head, usePage } from '@inertiajs/vue3';
 import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import AvatarController from '@/actions/App/Http/Controllers/Settings/AvatarController';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/DeleteUser.vue';
 import Heading from '@/components/Heading.vue';
 import ImageUpload from '@/components/hub/ImageUpload.vue';
 import InputError from '@/components/InputError.vue';
+import PasswordInput from '@/components/PasswordInput.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,6 +29,10 @@ defineOptions({
 const page = usePage();
 // Settings pages are behind auth.
 const user = computed(() => page.props.auth.user!);
+const email = ref(user.value.email);
+const emailChanged = computed(
+    () => email.value.trim().toLowerCase() !== user.value.email.toLowerCase(),
+);
 </script>
 
 <template>
@@ -99,11 +104,41 @@ const user = computed(() => page.props.auth.user!);
                     class="mt-1 block w-full"
                     name="email"
                     :default-value="user.email"
+                    @update:model-value="email = String($event)"
                     required
                     autocomplete="username"
                     placeholder="Email address"
                 />
+                <p
+                    v-if="emailChanged && page.props.hasPassword === false"
+                    class="text-xs text-muted-foreground"
+                >
+                    If you haven't confirmed it's you in the last few hours,
+                    we'll ask you to do that first.
+                </p>
                 <InputError class="mt-2" :message="errors.email" />
+            </div>
+
+            <div
+                v-if="
+                    page.props.hasPassword !== false &&
+                    (emailChanged || errors.current_password)
+                "
+                class="grid gap-2"
+            >
+                <Label for="current_password">Current password</Label>
+                <PasswordInput
+                    id="current_password"
+                    name="current_password"
+                    class="mt-1 block w-full"
+                    autocomplete="current-password"
+                    placeholder="Current password"
+                />
+                <p class="text-xs text-muted-foreground">
+                    Needed to change your email address. We'll tell your old
+                    address about it.
+                </p>
+                <InputError :message="errors.current_password" />
             </div>
 
             <div v-if="page.props.mustVerifyEmail && !user.email_verified_at">

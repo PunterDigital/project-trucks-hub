@@ -99,6 +99,12 @@ without a full build.
   codes and passkeys, and Steam + 2FA while the email was never confirmed. A change in Settings
   keeps passkeys, and apps unless "Also unlink all ProjectTrucks apps" is ticked. Steam can't be
   linked before the email is confirmed.
+- Sign-in changes (#7430): linking and unlinking Steam need a recent confirmation
+  (`PasswordConfirmation`, checked again in the callback), and a linked Steam account is never
+  replaced. The confirm page comes back to Connections, never straight to Steam (an Inertia form
+  can't follow a redirect to another site). A new email needs `current_password`, or a recent
+  confirmation without a password. `SecurityNotice` tells the driver (Steam) or the old, confirmed
+  address (email); it has no off switch, unlike `HubNotice`.
 - `config/sanctum.php` `stateful` is empty on purpose: the API is bearer-token only.
 - Privacy (#4641): `/privacy` + `/terms` (`LegalController`, bump `UPDATED` when the wording
   changes; contact = `HUB_CONTACT_EMAIL`, else the GitHub repo). Keep `legal/Privacy.vue` in step

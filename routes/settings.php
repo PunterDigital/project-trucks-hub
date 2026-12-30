@@ -15,7 +15,8 @@ Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    // It checks the current password (#7430), so it has its own limit.
+    Route::patch('settings/profile', [ProfileController::class, 'update'])->middleware('throttle:20,1,profile')->name('profile.update');
     Route::post('settings/profile/avatar', [AvatarController::class, 'store'])->middleware('throttle:20,1')->name('avatar.store');
     Route::delete('settings/profile/avatar', [AvatarController::class, 'destroy'])->name('avatar.destroy');
 });

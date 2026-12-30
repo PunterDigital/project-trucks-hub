@@ -3,7 +3,9 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use App\Notifications\SecurityNotice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -27,6 +29,12 @@ class SteamTest extends TestCase
             'nickname' => 'Big Rig Dave',
             'avatar' => 'https://avatars.example.com/dave.jpg',
         ]));
+    }
+
+    /** @return array<string, int> the session of a driver who just confirmed it's them */
+    private static function confirmed(): array
+    {
+        return ['auth.password_confirmed_at' => time()];
     }
 
     /** Start a Steam flow in this browser (as a real sign-in would) and return its callback URL. */
@@ -68,7 +76,7 @@ class SteamTest extends TestCase
         $this->fakeSteam('76561198000000666');
 
         // The victim has a Steam flow of their own open; the attacker's URL carries a different state.
-        $this->actingAs($victim)->get(route('steam.redirect'));
+        $this->actingAs($victim)->withSession(self::confirmed())->get(route('steam.redirect'));
         $this->actingAs($victim)->get(route('steam.callback', ['state' => 'attacker-state-'.Str::random(26)]))
             ->assertRedirect(route('connections.edit'));
 
@@ -165,14 +173,75 @@ class SteamTest extends TestCase
 
     public function test_a_signed_in_driver_links_steam(): void
     {
+        Notification::fake();
         $user = User::factory()->create();
         $this->fakeSteam();
 
-        $this->actingAs($user)->get($this->steamCallback())->assertRedirect(route('connections.edit'));
+        $this->actingAs($user)->withSession(self::confirmed());
+        $this->get($this->steamCallback())->assertRedirect(route('connections.edit'));
         $this->assertSame('76561198000000001', $user->fresh()->steam_id);
+        Notification::assertSentTo($user, SecurityNotice::class, fn (SecurityNotice $n) => $n->type === 'steam_linked');
 
-        $this->actingAs($user)->delete(route('steam.destroy'));
+        $this->actingAs($user->refresh())->delete(route('steam.destroy'));
         $this->assertNull($user->fresh()->steam_id);
+        Notification::assertSentTo($user, SecurityNotice::class, fn (SecurityNotice $n) => $n->type === 'steam_unlinked');
+    }
+
+    public function test_linking_needs_a_recent_confirmation_at_the_start_and_at_the_end(): void
+    {
+        $user = User::factory()->create();
+        $this->fakeSteam();
+
+        $this->actingAs($user)->get(route('steam.redirect'))->assertRedirect(route('password.confirm'));
+        $this->assertNull(session('steam_state'));
+
+        // Confirming comes back to Connections, where the button now works.
+        $this->post(route('password.confirm.store'), ['password' => 'password'])->assertRedirect(route('connections.edit'));
+        $callback = $this->steamCallback();
+        $this->withSession(['auth.password_confirmed_at' => time() - 11000]);
+        $this->get($callback)->assertRedirect(route('password.confirm'));
+        $this->assertNull($user->fresh()->steam_id);
+    }
+
+    public function test_unlinking_needs_a_recent_confirmation(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+        $user->forceFill(['steam_id' => '76561198000000001'])->save();
+
+        $this->actingAs($user)->delete(route('steam.destroy'))->assertRedirect(route('password.confirm'));
+
+        $this->assertSame('76561198000000001', $user->fresh()->steam_id);
+        Notification::assertNothingSent();
+    }
+
+    public function test_a_steam_only_driver_confirms_with_steam_and_then_unlinks(): void
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['steam_id' => '76561198000000001', 'password_set_at' => null])->save();
+        $this->fakeSteam();
+
+        $this->actingAs($user)->delete(route('steam.destroy'))->assertRedirect(route('password.confirm'));
+        $this->get(route('steam.confirm'));
+        $this->get($this->steamCallback())->assertRedirect(route('connections.edit'));
+        $this->delete(route('steam.destroy'))->assertRedirect(route('connections.edit'));
+
+        $this->assertNull($user->fresh()->steam_id);
+    }
+
+    public function test_a_linked_steam_account_is_not_replaced(): void
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['steam_id' => '76561198000000001'])->save();
+        $this->fakeSteam('76561198000000002');
+
+        $this->actingAs($user)->withSession(self::confirmed());
+        $this->get(route('steam.redirect'))->assertRedirect(route('connections.edit'));
+        $this->withSession(['steam_state' => 'open-flow'])
+            ->get(route('steam.callback', ['state' => 'open-flow']))
+            ->assertRedirect(route('connections.edit'));
+
+        $this->assertSame('76561198000000001', $user->fresh()->steam_id);
     }
 
     public function test_a_steam_account_cannot_be_linked_twice(): void
@@ -182,7 +251,8 @@ class SteamTest extends TestCase
         $user = User::factory()->create();
         $this->fakeSteam();
 
-        $this->actingAs($user)->get($this->steamCallback());
+        $this->actingAs($user)->withSession(self::confirmed());
+        $this->get($this->steamCallback())->assertRedirect(route('connections.edit'));
         $this->assertNull($user->fresh()->steam_id);
     }
 
