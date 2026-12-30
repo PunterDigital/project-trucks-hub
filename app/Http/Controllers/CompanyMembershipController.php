@@ -67,6 +67,10 @@ class CompanyMembershipController extends Controller
             return $this->fail($company, __('Leave your current company first.'));
         }
 
+        if (CompanyApplication::nextAllowedAt($company, $user) !== null) {
+            return $this->fail($company, __('You applied to this company recently. You can apply again :days days after an application was withdrawn or declined.', ['days' => CompanyApplication::REAPPLY_DAYS]));
+        }
+
         $application = $company->applications()->firstOrCreate(
             ['user_id' => $user->id, 'status' => ApplicationStatus::Pending],
             [

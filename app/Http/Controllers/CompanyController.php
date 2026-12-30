@@ -148,6 +148,10 @@ class CompanyController extends Controller
                 'signedIn' => $viewer !== null,
                 'inOtherCompany' => $viewer?->membership !== null && $role === null,
                 'removed' => $viewer !== null && $role === null && CompanyRoster::wasRemoved($company, $viewer),
+                // Set for a week after a withdrawn or declined application (#7450).
+                'applyAgainAt' => $viewer !== null && $role === null && $company->recruitment === Recruitment::Apply
+                    ? CompanyApplication::nextAllowedAt($company, $viewer)?->toIso8601String()
+                    : null,
                 'pendingApplication' => ($pending = $application())?->id,
                 // The applicant sees their own answers (#5222); managers see everyone's.
                 'pendingAnswers' => $pending->answers ?? [],

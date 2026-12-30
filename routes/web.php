@@ -169,10 +169,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->whereIn('kind', ['logo', 'banner'])
         ->name('companies.images.destroy');
 
-    Route::post('companies/{company:slug}/join', [CompanyMembershipController::class, 'join'])->name('companies.join');
-    Route::post('companies/{company:slug}/apply', [CompanyMembershipController::class, 'apply'])->name('companies.apply');
-    Route::delete('companies/{company:slug}/application', [CompanyMembershipController::class, 'withdraw'])->name('companies.withdraw');
-    Route::post('companies/{company:slug}/leave', [CompanyMembershipController::class, 'leave'])->name('companies.leave');
+    Route::post('companies/{company:slug}/join', [CompanyMembershipController::class, 'join'])->middleware('throttle:company-membership')->name('companies.join');
+    Route::post('companies/{company:slug}/apply', [CompanyMembershipController::class, 'apply'])->middleware('throttle:company-membership')->name('companies.apply');
+    Route::delete('companies/{company:slug}/application', [CompanyMembershipController::class, 'withdraw'])->middleware('throttle:company-membership')->name('companies.withdraw');
+    Route::post('companies/{company:slug}/leave', [CompanyMembershipController::class, 'leave'])->middleware('throttle:company-membership')->name('companies.leave');
     Route::post('companies/{company:slug}/applications/{application}', [CompanyMembershipController::class, 'decide'])->name('companies.applications.decide');
     Route::patch('companies/{company:slug}/members/{member}', [CompanyMembershipController::class, 'update'])->name('companies.members.update');
     Route::delete('companies/{company:slug}/members/{member}', [CompanyMembershipController::class, 'destroy'])->name('companies.members.destroy');

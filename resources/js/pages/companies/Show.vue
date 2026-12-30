@@ -87,6 +87,7 @@ const props = defineProps<{
         signedIn: boolean;
         inOtherCompany: boolean;
         removed: boolean;
+        applyAgainAt: string | null;
         pendingApplication: number | null;
         pendingAnswers: ApplicationAnswer[];
     };
@@ -356,7 +357,16 @@ function leaveCompany() {
             "
             title="Apply to join"
         >
+            <p
+                v-if="viewer.applyAgainAt"
+                class="text-sm text-muted-foreground"
+                data-test="apply-again"
+            >
+                Your last application was withdrawn or declined. You can apply
+                again from {{ formatDate(viewer.applyAgainAt) }}.
+            </p>
             <Form
+                v-else
                 v-bind="apply.form(company.slug)"
                 class="flex flex-col gap-3"
                 v-slot="{ errors, processing }"
