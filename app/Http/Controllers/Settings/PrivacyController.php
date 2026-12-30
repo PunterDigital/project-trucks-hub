@@ -13,10 +13,13 @@ use App\Models\Delivery;
 use App\Models\DeliveryComment;
 use App\Models\DeliveryKudos;
 use App\Models\EventRsvp;
+use App\Models\JobDecision;
 use App\Models\User;
 use App\Support\ImageStore;
+use App\Sync\JobDecisions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -49,9 +52,14 @@ class PrivacyController extends Controller
 
     public function destroyJobs(Request $request): RedirectResponse
     {
-        // A mass delete fires no model events: forget their "Top ten" weeks first (#5732).
+        // A mass delete fires no model events: forget their "Top ten" weeks first (#5732), and
+        // keep the decisions staff and the checks made (#7468).
         TopTenWeeks::forgetUser($request->user());
-        $deleted = $request->user()->deliveries()->delete();
+        $deleted = DB::transaction(function () use ($request): int {
+            JobDecisions::rememberAll($request->user());
+
+            return $request->user()->deliveries()->delete();
+        });
         Progress::refresh($request->user(), notify: false);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('{0} No synced jobs to delete.|{1} Deleted 1 synced job.|[2,*] Deleted :count synced jobs.', $deleted)]);
@@ -219,6 +227,21 @@ class PrivacyController extends Controller
                 ->map(fn (Delivery $d) => collect($d->attributesToArray())
                     ->except(['id', 'user_id', 'company_id'])
                     ->all())
+                ->all(),
+            // What was decided about jobs the driver deleted since (#7468).
+            'deleted_job_decisions' => JobDecision::query()
+                ->where('user_id', $user->id)
+                ->orderBy('id')
+                ->get()
+                ->map(fn (JobDecision $d) => [
+                    'client_id' => $d->client_id,
+                    'fingerprint' => $d->fingerprint,
+                    'review' => $d->review,
+                    'review_note' => $d->review_note,
+                    'staff_hidden' => $d->staff_hidden,
+                    'hub_flag_reason' => $d->hub_flag_reason,
+                    'created_at' => $d->created_at->toIso8601String(),
+                ])
                 ->all(),
             // Driver of the month (#5226).
             'company_awards' => CompanyAward::query()

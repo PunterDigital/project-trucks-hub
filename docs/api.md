@@ -172,6 +172,10 @@ have that job (never synced, or a manual job), 422 without a boolean `hidden`.
 
 The driver deleted the job in the app. 204 (also when it was never synced).
 
+A job that staff rejected or hid, or that the Hub's checks flagged, leaves a short record of that
+(#7468): sent again with the same `id` it comes back with the same `review` and `hub_flag_reason`,
+and a job with the same cities, cargo and completion time under another `id` is `"pending"`.
+
 ## 4. Live status ("on the road")
 
 ### `PUT /status`

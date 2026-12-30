@@ -308,6 +308,12 @@ without a full build.
   job shows only to its driver (job page, profile list, feeds, company page, link previews) and
   counts nowhere. Approved jobs show and count even with the app's flag. Discord posts only
   cleared jobs; one approved later isn't posted.
+- Deleted jobs (#7468): `Delivery`'s `deleting` event (and `JobDecisions::rememberAll()` for the
+  mass delete in Settings → Privacy) keeps a `job_decisions` row for a job that was rejected,
+  hidden by staff or Hub-flagged: driver, `client_id`, the decision, a fingerprint (cities, cargo,
+  2-minute completion time). `JobSyncController` gives a returning id its decision back and holds
+  a look-alike under another id for review. Approvals aren't kept. Rows go with the account. A new
+  mass delete of a driver's jobs must call `rememberAll()` first.
 - Driver's view: `JobStatusBadge` "Pending review" / "Rejected"; the job page says why
   (`review_reasons`, `Delivery::REVIEW_TIME` "Reviews usually take no more than 12 hours.") or
   shows the rejection note. Summaries carry `review` instead of the old `flagged`.
