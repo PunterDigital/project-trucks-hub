@@ -427,6 +427,9 @@ without a full build.
   the scope shows 0. Suspended drivers' kudos and comments are left out of counts and lists.
 - Bell only (no email): `KudosReceived` (once per giver and job, so take-back + give again
   doesn't ring twice) and `CommentReceived` (links to `#comments`). Nothing for your own job.
+- Comment authors go out through `User::summaryFor($viewer)` (#7420): a private driver the viewer
+  can't see is name, username and avatar only (no id, level, rank or company). Use it wherever a
+  private driver shows by name; `Charts::companyDistance()` keys such a driver `private-<place>`.
 - Privacy export lists kudos given and comments written; the privacy page says comments show
   with your name to anyone who can see the job, even from a private profile.
 - E2E: Kira Kudos reacts to Jack Job's Rotterdam → Lyon job (`reactions.spec.ts`). The job is

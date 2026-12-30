@@ -162,8 +162,9 @@ defineOptions({
             </li>
             <li>
                 <strong>Comments and kudos</strong> are shown to everyone who
-                can see the job, with your name, even if your own profile is
-                private. The job's driver can delete any comment on it, and you
+                can see the job, with your name, username and picture, even if
+                your own profile is private (your level and company then show
+                only to your company mates). The job's driver can delete any comment on it, and you
                 can delete your own.
             </li>
         </ul>
