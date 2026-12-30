@@ -648,6 +648,10 @@ without a full build.
   value with `?:` because an empty `X=` line is `''`, not null (an empty DSN string must mean off).
 - `send_default_pii` is hard-coded false; `AppServiceProvider` puts only the user id on the
   scope (`Authenticated` listener). `SentryTest` checks both. The privacy page says so.
+- `App\Support\SentryScrubber` (#7439, copied from AniTrack) takes bodies, query strings, cookies,
+  function arguments, SQL values, every header off its short list, and the tokens in reset, invite
+  and Discord webhook addresses out of each event. A new address that works for anyone who has it
+  goes in `mask()`. `SentryScrubberTest` runs the real SDK with a transport that keeps the events.
 - Production DSN: Forge `.env` (Shay's step on #4653); `php artisan sentry:test` on the server
   sends a test event.
 

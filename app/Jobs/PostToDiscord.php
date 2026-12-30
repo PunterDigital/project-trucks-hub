@@ -40,7 +40,12 @@ class PostToDiscord implements ShouldQueue
             return;
         }
 
-        $response = Http::timeout(10)->acceptJson()->post($company->discord_webhook.'?wait=true', $this->payload);
+        try {
+            $response = Http::timeout(10)->acceptJson()->post($company->discord_webhook.'?wait=true', $this->payload);
+        } catch (ConnectionException) {
+            // Not passed on: its text names the URL, and it would end up in the log and failed_jobs.
+            throw new DiscordUnreachable;
+        }
 
         if ($response->successful()) {
             return;
@@ -70,8 +75,8 @@ class PostToDiscord implements ShouldQueue
             return;
         }
 
-        // Never the exception's own text: an HTTP client error names the full URL, the secret.
-        DiscordWebhook::disable($company, $e instanceof ConnectionException
+        // Our own words, not the exception's.
+        DiscordWebhook::disable($company, $e instanceof DiscordUnreachable
             ? __('Couldn’t reach Discord after several tries.')
             : __('Discord kept answering with an error.'));
     }

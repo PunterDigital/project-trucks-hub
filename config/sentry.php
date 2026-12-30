@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\SentryScrubber;
+
 /**
  * Sentry Laravel SDK configuration file.
  *
@@ -40,6 +42,13 @@ return [
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#send_default_pii
     'send_default_pii' => false,
+
+    // #7439: request bodies hold passwords and messages, and some addresses are keys (password
+    // reset, Discord webhook). The scrubber takes out what the SDK sends whatever send_default_pii
+    // says. Static methods, so `config:cache` works.
+    'max_request_body_size' => 'none',
+    'before_send' => [SentryScrubber::class, 'scrub'],
+    'before_send_transaction' => [SentryScrubber::class, 'scrub'],
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#ignore_exceptions
     // 'ignore_exceptions' => [],
