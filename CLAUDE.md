@@ -288,6 +288,10 @@ without a full build.
       the approval (`isDirty` on the synced fields).
     - Companies: Reset name and description (name/tag/slug → "Company 12"/"C12"/"company-12",
       description, logo and banner removed), Remove member (never the owner).
+- Every `Moderation` method saves its change and the audit entry in one `DB::transaction` (#7424);
+  mails, bells and image files come after it. A refusal is `App\Admin\ModerationRefused` (its
+  message is the toast); `ModerationAction` catches only that, so database errors reach Sentry
+  and staff never read SQL. `Audit` cuts long names to the column. New actions do the same.
 - E2E (`moderation.spec.ts`): rex-report reports troll-tom; mo-mod (staff, its own TOTP
   secret) resolves it and suspends/lifts susie-suspend. Fortify refuses a reused TOTP code, so
   `logInWithTotp` (`tests/e2e/totp.ts`) waits for the next 30 s window before a second
