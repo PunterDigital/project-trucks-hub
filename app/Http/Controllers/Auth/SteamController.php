@@ -37,6 +37,10 @@ class SteamController extends Controller
     {
         abort_unless(self::enabled(), 404);
 
+        if (($user = $request->user()) !== null && ($refused = $this->refuseLinking($user)) !== null) {
+            return $refused;
+        }
+
         return $this->toSteam($request);
     }
 
@@ -94,6 +98,10 @@ class SteamController extends Controller
         }
 
         if ($current = $request->user()) {
+            if (($refused = $this->refuseLinking($current)) !== null) {
+                return $refused;
+            }
+
             if ($existing !== null && ! $existing->is($current)) {
                 Inertia::flash('toast', ['type' => 'error', 'message' => __('That Steam account is linked to another driver.')]);
 
@@ -130,6 +138,19 @@ class SteamController extends Controller
         ]);
 
         return to_route('steam.complete');
+    }
+
+    /** Whether this signed-in driver may link Steam now; a redirect that says why when not. */
+    private function refuseLinking(User $user): ?RedirectResponse
+    {
+        // Steam signs in without the password, so only the owner of the email may add it (#7433).
+        if (! $user->hasVerifiedEmail()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Confirm your email address first, then link Steam.')]);
+
+            return to_route('verification.notice');
+        }
+
+        return null;
     }
 
     /** Send the browser to Steam with a fresh state that only its own session knows. */

@@ -94,6 +94,11 @@ without a full build.
   need a recent confirmation (`App\Support\PasswordConfirmation`) instead (#4672). Factory
   users have a password; E2E's `steve@example.com` is Steam-only (hash "password" only so
   E2E can log in).
+- New password (#7433): `App\Http\Middleware\AuthenticateSession` (web group) signs every other browser
+  out. A reset (`App\Support\AccountAccess::afterReset`) also deletes linked apps, approved link
+  codes and passkeys, and Steam + 2FA while the email was never confirmed. A change in Settings
+  keeps passkeys, and apps unless "Also unlink all ProjectTrucks apps" is ticked. Steam can't be
+  linked before the email is confirmed.
 - `config/sanctum.php` `stateful` is empty on purpose: the API is bearer-token only.
 - Privacy (#4641): `/privacy` + `/terms` (`LegalController`, bump `UPDATED` when the wording
   changes; contact = `HUB_CONTACT_EMAIL`, else the GitHub repo). Keep `legal/Privacy.vue` in step

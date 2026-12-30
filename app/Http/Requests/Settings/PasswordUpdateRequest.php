@@ -20,12 +20,13 @@ class PasswordUpdateRequest extends FormRequest
         // A Steam sign-up has no password of their own yet: they set one without the
         // "current password" (the controller checks they confirmed recently instead).
         if (! $this->user()?->hasPassword()) {
-            return ['password' => $this->passwordRules()];
+            return ['password' => $this->passwordRules(), 'unlink_apps' => ['sometimes', 'boolean']];
         }
 
         return [
             'current_password' => $this->currentPasswordRules(),
             'password' => $this->passwordRules(),
+            'unlink_apps' => ['sometimes', 'boolean'],
         ];
     }
 }
