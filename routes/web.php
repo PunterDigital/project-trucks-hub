@@ -42,9 +42,10 @@ use Illuminate\Support\Facades\Route;
 // What's deployed (playbook #4445). Outside the web group: no session, no cookies.
 Route::get('version', VersionController::class)->withoutMiddleware('web')->name('version');
 
+// Limits on the routes that cost the most work are in App\Support\PublicLimits (#7445).
 // Search engines (#5149): public pages, drivers, companies and events. No session or cookies.
 // robots.txt is a static file in public/ (Forge's nginx serves /robots.txt itself).
-Route::get('sitemap.xml', SitemapController::class)->withoutMiddleware('web')->name('sitemap');
+Route::get('sitemap.xml', SitemapController::class)->withoutMiddleware('web')->middleware('throttle:sitemap')->name('sitemap');
 
 // Uploaded pictures (#4644), straight from the public disk. No session or cookies either.
 Route::get('media/{kind}/{file}', MediaController::class)
@@ -58,6 +59,7 @@ Route::get('og/{type}/{id}.png', PreviewImageController::class)
     ->whereIn('type', LinkPreview::TYPES)
     ->whereNumber('id')
     ->withoutMiddleware('web')
+    ->middleware('throttle:preview-image')
     ->name('preview-image');
 
 // Public pages: anyone can browse drivers, jobs, companies and leaderboards.
@@ -69,10 +71,10 @@ Route::get('download', [DownloadController::class, 'show'])->name('download');
 Route::get('download/windows/{kind?}', [DownloadController::class, 'windows'])
     ->whereIn('kind', ['exe', 'msi'])
     ->name('download.windows');
-Route::get('drivers', [DriverController::class, 'index'])->name('drivers.index');
+Route::get('drivers', [DriverController::class, 'index'])->middleware('throttle:public-search')->name('drivers.index');
 Route::get('drivers/{driver:username}', [DriverController::class, 'show'])->name('drivers.show');
 Route::get('jobs/{delivery}', [DeliveryController::class, 'show'])->whereNumber('delivery')->name('jobs.show');
-Route::get('companies', [CompanyController::class, 'index'])->name('companies.index');
+Route::get('companies', [CompanyController::class, 'index'])->middleware('throttle:public-search')->name('companies.index');
 // Company invite links (#5221): the page is public, so a guest sees what they're invited to.
 Route::get('invite/{token}', [CompanyInviteController::class, 'show'])
     ->where('token', CompanyInvite::TOKEN_PATTERN)
@@ -81,7 +83,7 @@ Route::get('invite/{token}', [CompanyInviteController::class, 'show'])
 // Company events and convoys (#4648).
 Route::get('events', [CompanyEventController::class, 'index'])->name('events.index');
 Route::get('events/{event}', [CompanyEventController::class, 'show'])->whereNumber('event')->name('events.show');
-Route::get('events/{event}.ics', [CompanyEventController::class, 'calendar'])->whereNumber('event')->name('events.calendar');
+Route::get('events/{event}.ics', [CompanyEventController::class, 'calendar'])->whereNumber('event')->middleware('throttle:event-calendar')->name('events.calendar');
 // Blog (#5150). The feed sets no cookies; the preview is for staff (404 for anyone else).
 Route::get('blog', [BlogController::class, 'index'])->name('blog.index');
 Route::get('blog/feed', [BlogController::class, 'feed'])->withoutMiddleware('web')->name('blog.feed');

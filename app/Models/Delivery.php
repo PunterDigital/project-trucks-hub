@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Achievements\TopTenWeeks;
 use App\Enums\DeliveryStatus;
+use App\Support\LinkPreview;
 use App\Sync\JobChecks;
 use Closure;
 use Database\Factories\DeliveryFactory;
@@ -107,7 +108,10 @@ class Delivery extends Model
                 TopTenWeeks::forget($job->completed_at, $job->getOriginal('completed_at'));
             }
         });
-        static::deleted(fn (Delivery $job) => TopTenWeeks::forget($job->completed_at));
+        static::deleted(function (Delivery $job) {
+            TopTenWeeks::forget($job->completed_at);
+            LinkPreview::forget('job', $job->id);
+        });
     }
 
     protected function casts(): array

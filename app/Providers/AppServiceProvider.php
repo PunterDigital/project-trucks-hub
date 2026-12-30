@@ -6,6 +6,7 @@ use App\Admin\QueueStats;
 use App\Admin\SchedulerStatus;
 use App\Auth\SteamProvider;
 use App\Models\User;
+use App\Support\PublicLimits;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Authenticated;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -123,6 +124,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('device-token', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
         // Runs after auth:sanctum, so there is always a user.
         RateLimiter::for('sync', fn (Request $request) => Limit::perMinute(120)->by('sync:'.$request->user()->id));
+        // Preview images, sitemap, search and calendar files (#7445).
+        PublicLimits::register();
     }
 
     /**

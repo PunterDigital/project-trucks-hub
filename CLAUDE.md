@@ -242,7 +242,8 @@ without a full build.
   written over 14 days ago (the `single` channel's `laravel.log` is never that old: only the
   `daily` channel's rotated files go). Page buttons write `housekeeping.*` audit rows;
   `hub:prune` (00:25) runs all three without auditing, plus (#5734) deleting **read** bell
-  notices created over 90 days ago (`Housekeeping::pruneReadNotifications`; unread ones stay).
+  notices created over 90 days ago (`Housekeeping::pruneReadNotifications`; unread ones stay)
+  and (#7445) link-preview images drawn over 7 days ago.
 - Tests: `StoragePageTest` (fake public disk, temp folders for log and folder-size checks).
 - System → Data usage (`DataUsage`, slug `data-usage`): `App\Http\Middleware\RecordApiUsage`
   wraps the whole `/api/v1` group and adds each request to the hour's `api_usage_stats` row
@@ -493,9 +494,18 @@ without a full build.
 - Cards: `/og/{driver|job|company|event}/{id}.png` (`PreviewImageController`, outside the web
   group: no cookies). Drawn with GD via intervention/image and DejaVu Sans
   (`resources/fonts`, covers ä/ł/Cyrillic), cached on the public disk as
-  `og/{type}/{id}-{hash}.png`. The hash covers the card's content (plus a layout version in
+  `og/{type}/{id}/{hash}.png` (one folder per item, #7445). The hash covers the card's content (plus a layout version in
   `hash()`: bump it when the design changes) and is the `?v=` on `og:image`, so Discord fetches
   a changed card anew; the older file is deleted when the new one is drawn.
+- Cards go with their item (#7445): the models' `deleted` hooks call `LinkPreview::forget()`. Rows
+  that go without model events need it by hand: `forgetJobsOf($user)` (account, "delete all synced
+  jobs") and a company's events. `hub:prune` deletes cards drawn over 7 days ago
+  (`Housekeeping::prunePreviewImages`); a card that is asked for again is simply redrawn.
+- Limits (#7445): `App\Support\PublicLimits` holds the per-minute limits of the preview images, the
+  sitemap, the driver and company lists and event calendar files. Counted per visitor address
+  (an IPv6 /64 counts as one); on the two lists a signed-in driver has their own allowance, so a
+  company on one connection doesn't share a limit. Keep them far above what Discord or a search
+  engine asks for. Tests: `PublicLimitsTest`.
 - E2E: `link-preview.spec.ts` (Nordic Haulage's tags and card, Jack's job, Pia gets none).
 
 ## Search tags, sitemap, robots (#5149)
@@ -510,7 +520,8 @@ without a full build.
   public page needs a `PAGES` entry (and `SITEMAP_PAGES` if it's static) plus the same title in its Head.
 - Canonical and sitemap URLs are built on `APP_URL` (query strings dropped, `?page=n>1`
   kept), so a domain move (#5152) is the env change plus a 301 redirect.
-- `/sitemap.xml` (`SitemapController`, outside the web group): static pages, drivers
+- `/sitemap.xml` (`SitemapController`, outside the web group; kept in the cache for an hour, and
+  dropped when a profile goes private, is suspended or is deleted, #7445): static pages, drivers
   `visibleTo(null)` (no private or suspended), every company, events not cancelled. No jobs.
 - `public/robots.txt` is static on purpose: Forge's nginx has a `location = /robots.txt` that
   never reaches PHP. Its `Sitemap:` line names the live domain: change it with the domain.

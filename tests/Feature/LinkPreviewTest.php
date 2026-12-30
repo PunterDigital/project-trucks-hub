@@ -147,9 +147,9 @@ class LinkPreviewTest extends TestCase
         $first = LinkPreview::meta('company', $company->id);
         $this->assertNotNull($first);
         $this->assertPng($this->get($this->imagePath($first['image'])));
-        $this->assertCount(1, $disk->files('og/company'));
+        $this->assertCount(1, $disk->files('og/company/'.$company->id));
         $this->assertPng($this->get($this->imagePath($first['image'])));
-        $this->assertCount(1, $disk->files('og/company'));
+        $this->assertCount(1, $disk->files('og/company/'.$company->id));
 
         $company->update(['name' => 'New Name']);
         $second = LinkPreview::meta('company', $company->id);
@@ -157,7 +157,7 @@ class LinkPreviewTest extends TestCase
         $this->assertNotSame($first['image'], $second['image']);
 
         $this->assertPng($this->get($this->imagePath($second['image'])));
-        $files = $disk->files('og/company');
+        $files = $disk->files('og/company/'.$company->id);
         $this->assertCount(1, $files, 'the old card is deleted');
         $this->assertStringContainsString(substr((string) strrchr($second['image'], '='), 1), $files[0]);
     }

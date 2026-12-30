@@ -10,6 +10,7 @@ use App\Support\Guides;
 use App\Support\Seo;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * /sitemap.xml (#5149): the public pages, plus every driver, company and event a guest can
@@ -21,7 +22,26 @@ class SitemapController extends Controller
     /** Keeps the file under the sitemap format's 50,000 URL limit. */
     public const PER_TYPE = 15000;
 
+    /** The finished file is kept this long (#7445): crawlers ask far more often than it changes. */
+    public const CACHE_SECONDS = 3600;
+
+    private const CACHE_KEY = 'sitemap.xml';
+
     public function __invoke(): Response
+    {
+        return response(Cache::remember(self::CACHE_KEY, self::CACHE_SECONDS, self::xml(...)), 200, [
+            'Content-Type' => 'application/xml; charset=UTF-8',
+            'Cache-Control' => 'public, max-age=3600',
+        ]);
+    }
+
+    /** A profile that goes private, is suspended or is deleted leaves the file at once. */
+    public static function forget(): void
+    {
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    private static function xml(): string
     {
         /** @var list<array{loc: string, lastmod: Carbon|null}> $urls */
         $urls = [];
@@ -83,11 +103,7 @@ class SitemapController extends Controller
             }
             $xml .= "</url>\n";
         }
-        $xml .= "</urlset>\n";
 
-        return response($xml, 200, [
-            'Content-Type' => 'application/xml; charset=UTF-8',
-            'Cache-Control' => 'public, max-age=3600',
-        ]);
+        return $xml."</urlset>\n";
     }
 }

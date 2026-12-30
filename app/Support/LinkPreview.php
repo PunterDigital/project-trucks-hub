@@ -10,6 +10,7 @@ use App\Models\CompanyEvent;
 use App\Models\Delivery;
 use App\Models\Post;
 use App\Models\User;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Drivers\Gd\Driver as GdDriver;
@@ -17,6 +18,7 @@ use Intervention\Image\Format;
 use Intervention\Image\Geometry\Factories\RectangleFactory;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Typography\FontFactory;
+use League\Flysystem\UnableToRetrieveMetadata;
 
 /**
  * Link previews (#4652): Open Graph / Twitter tags and a generated 1200×630 card for driver
@@ -28,6 +30,7 @@ use Intervention\Image\Typography\FontFactory;
  *
  * The card's image URL carries a hash of its content (`?v=`), and the rendered PNG is cached on
  * the public disk under that hash, so a changed card is drawn once and Discord fetches it anew.
+ * Cards go with their item, and after a week in any case (`hub:prune`, #7445).
  */
 class LinkPreview
 {
@@ -102,12 +105,16 @@ class LinkPreview
     {
         $card = self::card($type, $id);
         if ($card === null) {
+            // Gone, or no longer public: a card drawn earlier has no reason to stay.
+            self::forget($type, $id);
+
             return null;
         }
 
         $disk = Storage::disk(ImageStore::DISK);
-        $prefix = self::DIR.'/'.$type.'/'.$id.'-';
-        $path = $prefix.self::hash($card).'.png';
+        // One folder per item, so nothing here lists every card there is.
+        $dir = self::dir($type, $id);
+        $path = $dir.'/'.self::hash($card).'.png';
 
         if ($disk->exists($path)) {
             return (string) $disk->get($path);
@@ -116,14 +123,77 @@ class LinkPreview
         $png = self::render($card);
 
         // Older versions of this card are never asked for again.
-        foreach ($disk->files(self::DIR.'/'.$type) as $old) {
-            if (str_starts_with($old, $prefix)) {
-                $disk->delete($old);
-            }
+        foreach ($disk->files($dir) as $old) {
+            $disk->delete($old);
         }
         $disk->put($path, $png);
 
         return $png;
+    }
+
+    private static function dir(string $type, int $id): string
+    {
+        return self::DIR.'/'.$type.'/'.$id;
+    }
+
+    /**
+     * Deletes the stored cards of these items (#7445). A card is drawn again when it's asked for,
+     * so forgetting one that is still public costs nothing but the drawing.
+     *
+     * @param  int|iterable<int>  $ids
+     */
+    public static function forget(string $type, int|iterable $ids): void
+    {
+        $disk = Storage::disk(ImageStore::DISK);
+        foreach (is_int($ids) ? [$ids] : $ids as $id) {
+            $dir = self::dir($type, $id);
+            if ($disk->directoryExists($dir)) {
+                $disk->deleteDirectory($dir);
+            }
+        }
+    }
+
+    /** The cards of all of a driver's jobs, for when those go without model events. */
+    public static function forgetJobsOf(User $user): void
+    {
+        self::forget('job', $user->deliveries()->toBase()->pluck('id')->map(fn (mixed $id): int => (int) $id));
+    }
+
+    /**
+     * Deletes cards drawn before $cutoff, the folders that leaves empty, and any card that sits
+     * straight in a type's folder (`{id}-{hash}.png`, the layout before #7445: never read now).
+     */
+    public static function prune(DateTimeInterface $cutoff): int
+    {
+        $disk = Storage::disk(ImageStore::DISK);
+        $deleted = 0;
+
+        foreach (self::TYPES as $type) {
+            foreach ($disk->files(self::DIR.'/'.$type) as $old) {
+                $deleted += $disk->delete($old) ? 1 : 0;
+            }
+
+            foreach ($disk->directories(self::DIR.'/'.$type) as $dir) {
+                $kept = 0;
+                foreach ($disk->files($dir) as $file) {
+                    try {
+                        $expired = $disk->lastModified($file) < $cutoff->getTimestamp();
+                    } catch (UnableToRetrieveMetadata) {
+                        continue; // Redrawn or deleted while this ran.
+                    }
+                    if ($expired && $disk->delete($file)) {
+                        $deleted++;
+                    } else {
+                        $kept++;
+                    }
+                }
+                if ($kept === 0) {
+                    $disk->deleteDirectory($dir);
+                }
+            }
+        }
+
+        return $deleted;
     }
 
     /**

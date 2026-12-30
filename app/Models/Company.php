@@ -6,6 +6,7 @@ use App\Enums\ApplicationStatus;
 use App\Enums\CompanyRole;
 use App\Enums\Recruitment;
 use App\Support\ImageStore;
+use App\Support\LinkPreview;
 use Database\Factories\CompanyFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -79,10 +80,15 @@ class Company extends Model
 
     protected static function booted(): void
     {
+        // Its events go by cascade, with no model events: their preview images first (#7445).
+        static::deleting(function (Company $company) {
+            LinkPreview::forget('event', CompanyEvent::query()->where('company_id', $company->id)->toBase()->pluck('id')->map(fn (mixed $id): int => (int) $id));
+        });
         // Uploaded pictures (#4644) live on disk, not in the row.
         static::deleted(function (Company $company) {
             ImageStore::delete($company->logo_path);
             ImageStore::delete($company->banner_path);
+            LinkPreview::forget('company', $company->id);
         });
     }
 

@@ -15,6 +15,7 @@ use App\Models\DeliveryKudos;
 use App\Models\EventRsvp;
 use App\Models\User;
 use App\Support\ImageStore;
+use App\Support\LinkPreview;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -49,8 +50,10 @@ class PrivacyController extends Controller
 
     public function destroyJobs(Request $request): RedirectResponse
     {
-        // A mass delete fires no model events: forget their "Top ten" weeks first (#5732).
+        // A mass delete fires no model events: forget their "Top ten" weeks (#5732) and
+        // preview images (#7445) first.
         TopTenWeeks::forgetUser($request->user());
+        LinkPreview::forgetJobsOf($request->user());
         $deleted = $request->user()->deliveries()->delete();
         Progress::refresh($request->user(), notify: false);
 
