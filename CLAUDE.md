@@ -33,6 +33,11 @@ without a full build.
 - "Counted" (stats + leaderboards) = `DELIVERED|LATE`, not flagged, not hidden:
   `Delivery::scopeCounted()` / `countedConstraint()`; all totals go through
   `App\Support\Stats` and `Leaderboard`, so pages can't drift.
+- Job limits (#7454): `App\Sync\NewJobAllowance` + `config/sync.php` (2,000 new jobs in 24 h, 50,000
+  in total per account; `HUB_MAX_NEW_JOBS_PER_DAY` / `HUB_MAX_JOBS`, 0 = off). A refused job is
+  never left out of a 200, because the app reads a missing job as synced: the day's limit answers
+  429 (the app retries by itself), the total 422 (the app then sends one job at a time, so updates
+  still pass). Updates never count and nothing is deleted. Tests: `JobLimitTest`.
 - Anti-cheat (#4642): `JobSyncController` runs `App\Sync\JobChecks` on every delivered/late
   job (thresholds in `config/anticheat.php`, same 150 km/h / 1 km limits as the app). A failure
   sets `deliveries.hub_flag_reason` (`hub_held` = the rate hold, for moderation later); a

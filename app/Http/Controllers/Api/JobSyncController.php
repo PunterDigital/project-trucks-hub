@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\CompanyRanks;
 use App\Support\DiscordWebhook;
 use App\Sync\JobChecks;
+use App\Sync\NewJobAllowance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -69,10 +70,13 @@ class JobSyncController extends Controller
         $user = $request->user();
         $companyId = $user->companyId();
 
+        $allowance = new NewJobAllowance($user);
+        /** @var list<string> $refused */
+        $refused = [];
         $skipped = [];
         /** @var list<Delivery> $announce */
         $announce = [];
-        $ids = DB::transaction(function () use ($data, $user, $companyId, &$skipped, &$announce) {
+        $ids = DB::transaction(function () use ($data, $user, $companyId, $allowance, &$refused, &$skipped, &$announce) {
             $ids = [];
             foreach ($data['jobs'] as $job) {
                 // Jobs typed in by hand stay on the driver's PC (#4751): nothing on the Hub can
@@ -97,6 +101,12 @@ class JobSyncController extends Controller
                 ]);
 
                 if (! $delivery->exists) {
+                    // #7454: over the day's limit for new jobs. Known jobs are still updated.
+                    if (! $allowance->take()) {
+                        $refused[] = $job['id'];
+
+                        continue;
+                    }
                     $delivery->company_id = $companyId;
                 }
 
@@ -195,6 +205,7 @@ class JobSyncController extends Controller
 
             return $ids;
         });
+        $allowance->record();
 
         // Company rank (#5223) first, so a promotion rings the bell and posts to Discord; the
         // silent re-rank inside Progress::refresh then finds nothing to change.
@@ -212,7 +223,19 @@ class JobSyncController extends Controller
             $posted += DiscordWebhook::jobDelivered($delivery) ? 1 : 0;
         }
 
-        return response()->json(['synced' => count($ids), 'jobs' => $ids, 'skipped' => $skipped]);
+        $answer = ['synced' => count($ids), 'jobs' => $ids, 'skipped' => $skipped];
+
+        // Never a 200 with jobs left out: the app reads those as synced. After a 429 it sends the
+        // whole batch again; what was stored just now is then an update.
+        if ($refused !== []) {
+            return response()->json(
+                ['message' => $allowance->dayLimitMessage(), ...$answer, 'refused' => $refused],
+                Response::HTTP_TOO_MANY_REQUESTS,
+                ['Retry-After' => $allowance->retryAfter()],
+            );
+        }
+
+        return response()->json($answer);
     }
 
     /**

@@ -216,6 +216,16 @@ The game closed or auto-capture was switched off. 204.
 
 All authenticated calls share 120 requests/min per account. A 429 carries `Retry-After`.
 
+One account can store 2,000 new jobs in 24 hours and 50,000 jobs in total (#7454,
+`config/sync.php`). Updates to jobs the Hub already has don't count, and no job is ever deleted
+for a limit. `POST /jobs` never leaves a refused job out of a 200:
+
+- **Day's limit:** what still fits is stored, then the answer is a 429 with `Retry-After`, the
+  usual `jobs` and `skipped`, and the ids that weren't stored under `refused`. Send the batch
+  again later; the stored part is then an update.
+- **Total limit:** the batch is refused whole (422, error on `jobs`). Sent one job at a time,
+  updates still go through and only the new ones are refused.
+
 ## What counts
 
 Stats and leaderboards count jobs with status `DELIVERED` or `LATE` that ProjectTrucks did not
