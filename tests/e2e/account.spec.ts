@@ -11,7 +11,9 @@ test('a driver changes their password, then their email address', async ({
     await page.locator('[data-test="confirm-password-button"]').click();
     await expect(page).toHaveURL(/\/settings\/security$/);
     await page.getByLabel('Current password').fill('password');
-    await page.getByLabel('New password', { exact: true }).fill('a-new-password-123');
+    await page
+        .getByLabel('New password', { exact: true })
+        .fill('a-new-password-123');
     await page.getByLabel('Confirm password').fill('a-new-password-123');
     await page.locator('[data-test="unlink-apps"]').check();
     await page.locator('[data-test="update-password-button"]').click();
