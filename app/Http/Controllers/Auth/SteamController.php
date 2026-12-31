@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Auth;
 use App\Concerns\ProfileValidationRules;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Notifications\SecurityNotice;
+use App\Support\PasswordConfirmation;
 use App\Support\Usernames;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -36,6 +38,10 @@ class SteamController extends Controller
     public function redirect(Request $request): RedirectResponse|\Symfony\Component\HttpFoundation\RedirectResponse
     {
         abort_unless(self::enabled(), 404);
+
+        if (($user = $request->user()) !== null && ($refused = $this->refuseLinking($request, $user)) !== null) {
+            return $refused;
+        }
 
         return $this->toSteam($request);
     }
@@ -94,7 +100,12 @@ class SteamController extends Controller
         }
 
         if ($current = $request->user()) {
-            if ($existing !== null && ! $existing->is($current)) {
+            // Checked again: the account or the confirmation may have changed since the start.
+            if (($refused = $this->refuseLinking($request, $current)) !== null) {
+                return $refused;
+            }
+
+            if ($existing !== null) {
                 Inertia::flash('toast', ['type' => 'error', 'message' => __('That Steam account is linked to another driver.')]);
 
                 return to_route('connections.edit');
@@ -104,6 +115,7 @@ class SteamController extends Controller
                 'steam_id' => $steamId,
                 'avatar_url' => $current->avatar_url ?? $steam->getAvatar(),
             ])->save();
+            $current->notify(SecurityNotice::steamLinked());
 
             Inertia::flash('toast', ['type' => 'success', 'message' => __('Steam account linked.')]);
 
@@ -130,6 +142,43 @@ class SteamController extends Controller
         ]);
 
         return to_route('steam.complete');
+    }
+
+    /** Whether this signed-in driver may link Steam now; a redirect that says why when not. */
+    private function refuseLinking(Request $request, User $user): ?RedirectResponse
+    {
+        // A linked account is never replaced (#7430): unlink it first.
+        if ($user->steam_id !== null) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('A Steam account is already linked. Unlink it first.')]);
+
+            return to_route('connections.edit');
+        }
+
+        // Steam signs in without the password, so only the owner of the email may add it (#7433).
+        if (! $user->hasVerifiedEmail()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Confirm your email address first, then link Steam.')]);
+
+            return to_route('verification.notice');
+        }
+
+        return $this->needsConfirmation($request, __('Confirm it’s you, then link Steam.'));
+    }
+
+    /**
+     * To the confirm page unless the driver confirmed recently (#7430). It comes back to
+     * Connections, not to Steam: the confirm form is an Inertia request, which can't follow a
+     * redirect to another site.
+     */
+    private function needsConfirmation(Request $request, string $message): ?RedirectResponse
+    {
+        if (PasswordConfirmation::isRecent($request)) {
+            return null;
+        }
+
+        redirect()->setIntendedUrl(route('connections.edit'));
+        Inertia::flash('toast', ['type' => 'info', 'message' => $message]);
+
+        return to_route('password.confirm');
     }
 
     /** Send the browser to Steam with a fresh state that only its own session knows. */
@@ -210,7 +259,17 @@ class SteamController extends Controller
 
     public function destroy(Request $request): RedirectResponse
     {
-        $request->user()->forceFill(['steam_id' => null])->save();
+        $user = $request->user();
+        if ($user->steam_id === null) {
+            return to_route('connections.edit');
+        }
+
+        if (($confirm = $this->needsConfirmation($request, __('Confirm it’s you, then unlink Steam.'))) !== null) {
+            return $confirm;
+        }
+
+        $user->forceFill(['steam_id' => null])->save();
+        $user->notify(SecurityNotice::steamUnlinked());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Steam account unlinked.')]);
 

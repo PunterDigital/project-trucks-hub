@@ -17,6 +17,7 @@ use App\Models\EventRsvp;
 use App\Models\JobDecision;
 use App\Models\User;
 use App\Support\ImageStore;
+use App\Support\LinkPreview;
 use App\Sync\JobDecisions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,9 +54,10 @@ class PrivacyController extends Controller
 
     public function destroyJobs(Request $request): RedirectResponse
     {
-        // A mass delete fires no model events: forget their "Top ten" weeks first (#5732), and
-        // keep the decisions staff and the checks made (#7468).
+        // A mass delete fires no model events: forget their "Top ten" weeks (#5732) and preview
+        // images (#7445) first, and keep the decisions staff and the checks made (#7468).
         TopTenWeeks::forgetUser($request->user());
+        LinkPreview::forgetJobsOf($request->user());
         $deleted = DB::transaction(function () use ($request): int {
             JobDecisions::rememberAll($request->user());
 

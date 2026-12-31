@@ -679,6 +679,14 @@ class E2ESeeder extends Seeder
         $event['meetup_at'] = $start->copy()->subHour()->format('Y-m-d H:i:s');
         Cache::forever(TruckersMpEvents::cacheKey(38846), $event);
 
+        // Changing the email address (#7430): account.spec.ts uses Cara up.
+        User::query()->create([
+            'name' => 'Cara Changer',
+            'email' => 'cara-change@example.com',
+            'username' => 'cara-change',
+            'password' => $password,
+        ])->forceFill(['email_verified_at' => now(), 'password_set_at' => now(), 'created_at' => now()->subYear()])->save();
+
         // Levels and achievements (#4645) for everything seeded above, silently, as on deploy.
         Artisan::call('hub:progress');
     }

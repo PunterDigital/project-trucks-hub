@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Achievements\TopTenWeeks;
 use App\Enums\DeliveryStatus;
+use App\Support\LinkPreview;
 use App\Sync\JobChecks;
 use App\Sync\JobDecisions;
 use Closure;
@@ -110,7 +111,10 @@ class Delivery extends Model
         });
         // A staff decision or Hub flag outlives the job (#7468).
         static::deleting(fn (Delivery $job) => JobDecisions::remember($job));
-        static::deleted(fn (Delivery $job) => TopTenWeeks::forget($job->completed_at));
+        static::deleted(function (Delivery $job) {
+            TopTenWeeks::forget($job->completed_at);
+            LinkPreview::forget('job', $job->id);
+        });
     }
 
     protected function casts(): array

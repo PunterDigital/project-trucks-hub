@@ -12,7 +12,8 @@ import { update } from '@/routes/password';
 defineOptions({
     layout: {
         title: 'Reset password',
-        description: 'Please enter your new password below',
+        description:
+            'Enter your new password below. This signs you out everywhere, unlinks your ProjectTrucks apps and removes your passkeys.',
     },
 });
 

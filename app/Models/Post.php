@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PostStatus;
 use App\Support\ImageStore;
+use App\Support\LinkPreview;
 use Database\Factories\PostFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -55,7 +56,10 @@ class Post extends Model
                 ImageStore::delete($post->getOriginal('cover_path'));
             }
         });
-        static::deleted(fn (Post $post) => ImageStore::delete($post->cover_path));
+        static::deleted(function (Post $post): void {
+            ImageStore::delete($post->cover_path);
+            LinkPreview::forget('post', $post->id);
+        });
     }
 
     /**

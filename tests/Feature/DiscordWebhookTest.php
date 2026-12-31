@@ -5,12 +5,14 @@ namespace Tests\Feature;
 use App\Enums\CompanyRole;
 use App\Enums\NoticeType;
 use App\Enums\Recruitment;
+use App\Jobs\DiscordUnreachable;
 use App\Jobs\PostToDiscord;
 use App\Models\Company;
 use App\Models\User;
 use App\Notifications\HubNotice;
 use App\Support\DiscordWebhook;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -244,6 +246,43 @@ class DiscordWebhookTest extends TestCase
         // Switched off: later posts don't call Discord.
         (new PostToDiscord($company->id, DiscordWebhook::payload(['title' => 'Hi'])))->handle();
         Http::assertSentCount(1);
+    }
+
+    public function test_an_unreachable_discord_fails_without_the_url_and_keeps_its_own_reason(): void
+    {
+        Notification::fake();
+        [$company] = $this->company();
+        $secret = (string) str((string) $company->discord_webhook)->afterLast('/');
+        Http::fake(fn () => throw new ConnectionException('cURL error 28 for '.$company->discord_webhook.'?wait=true'));
+        $post = new PostToDiscord($company->id, DiscordWebhook::payload(['title' => 'Hi']));
+
+        try {
+            $post->handle();
+            $this->fail('no connection must throw, so the queue retries');
+        } catch (DiscordUnreachable $e) {
+            // The whole text with trace and previous errors is what failed_jobs and the log keep.
+            $this->assertStringNotContainsString($secret, (string) $e);
+            $this->assertNull($e->getPrevious());
+            $post->failed($e);
+        }
+
+        $this->assertSame('Couldn’t reach Discord after several tries.', $company->refresh()->discord_webhook_error);
+    }
+
+    public function test_old_failed_jobs_lose_the_webhook_address(): void
+    {
+        $row = fn (string $uuid, string $exception) => ['uuid' => $uuid, 'connection' => 'database', 'queue' => 'default', 'payload' => '{}', 'exception' => $exception];
+        DB::table('failed_jobs')->insert([
+            $row('a', 'cURL error 28 for https://discord.com/api/webhooks/1234567890/abc-DEF_123?wait=true in Handler.php'),
+            $row('b', 'RuntimeException: something else'),
+        ]);
+
+        (require database_path('migrations/2026_12_31_004602_mask_discord_webhooks_in_failed_jobs.php'))->up();
+
+        $this->assertSame([
+            'cURL error 28 for https://discord.com/api/webhooks/{webhook}?wait=true in Handler.php',
+            'RuntimeException: something else',
+        ], DB::table('failed_jobs')->orderBy('id')->pluck('exception')->all());
     }
 
     public function test_a_server_error_is_retried_and_a_final_failure_switches_it_off_without_leaking_the_url(): void

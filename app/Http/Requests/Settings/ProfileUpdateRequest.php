@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Settings;
 
+use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -9,7 +10,7 @@ use Illuminate\Support\Str;
 
 class ProfileUpdateRequest extends FormRequest
 {
-    use ProfileValidationRules;
+    use PasswordValidationRules, ProfileValidationRules;
 
     /**
      * Prepare the data for validation.
@@ -36,6 +37,16 @@ class ProfileUpdateRequest extends FormRequest
             ...$this->profileRules($this->user()->id),
             'profile_private' => ['sometimes', 'boolean'],
             'show_on_map' => ['sometimes', 'boolean'],
+            // A new email address can reset the password, so it needs the current one (#7430).
+            // Without a password, ProfileController asks for a recent confirmation instead.
+            ...$this->changesEmail() && $this->user()->hasPassword()
+                ? ['current_password' => $this->currentPasswordRules()]
+                : [],
         ];
+    }
+
+    public function changesEmail(): bool
+    {
+        return $this->input('email') !== $this->user()->email;
     }
 }

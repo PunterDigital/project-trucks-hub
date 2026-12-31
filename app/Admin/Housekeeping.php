@@ -4,6 +4,7 @@ namespace App\Admin;
 
 use App\Models\DeviceAuthorization;
 use App\Models\LiveStatus;
+use App\Support\LinkPreview;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -47,6 +48,15 @@ final class Housekeeping
     public static function pruneLiveStatuses(): int
     {
         return LiveStatus::query()->where('updated_at', '<', now()->subHours(self::LIVE_STATUS_STALE_HOURS))->delete();
+    }
+
+    /** Link-preview cards drawn longer ago than this are deleted (#7445), and redrawn if asked for. */
+    public const PREVIEW_KEEP_DAYS = 7;
+
+    /** Link-preview images drawn more than {@see self::PREVIEW_KEEP_DAYS} days ago. */
+    public static function prunePreviewImages(): int
+    {
+        return LinkPreview::prune(now()->subDays(self::PREVIEW_KEEP_DAYS));
     }
 
     /**

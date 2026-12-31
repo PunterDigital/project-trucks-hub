@@ -57,7 +57,8 @@ final class ApiUsage
 
     /**
      * Jobs in a sync batch: stored (`synced`), dropped (`skipped`, manual jobs), stored with a
-     * Hub flag, or refused (a batch the API answered with an error: every job in it).
+     * Hub flag, or refused (a batch the API answered with an error: every job in it, or the ones
+     * it lists as `refused` when only the account's daily limit was reached, #7454).
      *
      * @return array{jobs_synced: int, jobs_skipped: int, jobs_flagged: int, jobs_rejected: int}
      */
@@ -65,15 +66,18 @@ final class ApiUsage
     {
         $counts = ['jobs_synced' => 0, 'jobs_skipped' => 0, 'jobs_flagged' => 0, 'jobs_rejected' => 0];
 
-        if (! $response->isSuccessful()) {
+        $data = $response instanceof JsonResponse ? $response->getData(true) : null;
+        $refused = is_array($data) && is_array($data['refused'] ?? null) ? $data['refused'] : null;
+
+        if (! $response->isSuccessful() && $refused === null) {
             $jobs = $request->input('jobs');
             $counts['jobs_rejected'] = is_array($jobs) ? count($jobs) : 0;
 
             return $counts;
         }
 
-        if ($response instanceof JsonResponse) {
-            $data = $response->getData(true);
+        if (is_array($data)) {
+            $counts['jobs_rejected'] = count($refused ?? []);
             $jobs = is_array($data['jobs'] ?? null) ? $data['jobs'] : [];
             $counts['jobs_synced'] = count($jobs);
             $counts['jobs_skipped'] = is_array($data['skipped'] ?? null) ? count($data['skipped']) : 0;

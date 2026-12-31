@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Notifications\SecurityNotice;
 use App\Support\PasswordConfirmation;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -33,9 +35,20 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        // A driver without a password of their own confirms with Steam or a passkey (#7430).
+        if ($request->changesEmail() && ! $request->user()->hasPassword() && ! PasswordConfirmation::isRecent($request)) {
+            redirect()->setIntendedUrl(route('profile.edit'));
+            Inertia::flash('toast', ['type' => 'info', 'message' => __('Confirm it’s you, then change your email address again.')]);
 
+            return to_route('password.confirm');
+        }
+
+        $request->user()->fill($request->safe()->except('current_password'));
+
+        // Only an address the driver confirmed hears about the change: any other may be a typo.
+        $oldEmail = null;
         if ($request->user()->isDirty('email')) {
+            $oldEmail = $request->user()->hasVerifiedEmail() ? (string) $request->user()->getOriginal('email') : null;
             $request->user()->email_verified_at = null;
         }
 
@@ -45,6 +58,10 @@ class ProfileController extends Controller
         }
 
         $request->user()->save();
+
+        if ($oldEmail !== null) {
+            Notification::route('mail', $oldEmail)->notify(SecurityNotice::emailChanged($request->user()));
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
 
