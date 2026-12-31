@@ -92,14 +92,6 @@ class Company extends Model
         });
     }
 
-    /** Deletes the logo and banner files and clears both columns (no save). */
-    public function forgetImages(): void
-    {
-        ImageStore::delete($this->logo_path);
-        ImageStore::delete($this->banner_path);
-        $this->forceFill(['logo_path' => null, 'banner_path' => null]);
-    }
-
     public function getRouteKeyName(): string
     {
         return 'slug';

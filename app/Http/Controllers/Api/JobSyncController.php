@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\CompanyRanks;
 use App\Support\DiscordWebhook;
 use App\Sync\JobChecks;
+use App\Sync\JobDecisions;
 use App\Sync\NewJobAllowance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -142,6 +143,11 @@ class JobSyncController extends Controller
                 ];
                 $delivery->fill($figures);
 
+                // #7468: a deleted job that comes back keeps what staff or the checks decided.
+                if (! $delivery->exists) {
+                    JobDecisions::restore($delivery, $user);
+                }
+
                 // #5530: staff approved the figures they saw. A re-sync that changes any of them
                 // (a plausible job approved, then sent again with 100,000 km) takes the approval
                 // away: the job runs the checks again and waits for a new review while it is
@@ -167,6 +173,9 @@ class JobSyncController extends Controller
                 // (#4651) keeps their decision: no more checks.
                 if ($delivery->hub_flag_reason === null && ! $delivery->staff_reviewed) {
                     $check = JobChecks::run($delivery);
+                    if (JobDecisions::matchesAnother($delivery)) {
+                        $check['reasons'][] = JobDecisions::MATCH_REASON;
+                    }
                     if ($check['reasons'] !== []) {
                         $delivery->hub_flag_reason = implode('; ', $check['reasons']);
                         $delivery->hub_held = $check['held'];

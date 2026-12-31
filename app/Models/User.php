@@ -319,4 +319,19 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
             'company' => $company?->summary(),
         ];
     }
+
+    /**
+     * {@see self::publicSummary()} where a private driver still shows by name, such as next to
+     * a comment (#7420): no id, level or company for someone who can't see their profile.
+     *
+     * @return array<string, mixed>
+     */
+    public function summaryFor(?User $viewer): array
+    {
+        $summary = $this->publicSummary();
+
+        return $this->isVisibleTo($viewer)
+            ? $summary
+            : ['name' => $summary['name'], 'username' => $summary['username'], 'avatar' => $summary['avatar']];
+    }
 }

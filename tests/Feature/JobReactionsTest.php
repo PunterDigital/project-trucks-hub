@@ -75,6 +75,33 @@ class JobReactionsTest extends TestCase
             ->where('recent.0.kudos_given', false));
     }
 
+    public function test_a_private_drivers_comment_shows_only_name_and_picture_to_others(): void
+    {
+        $job = $this->job();
+        $company = Company::factory()->create();
+        $private = User::factory()->create(['name' => 'Private Pam', 'username' => 'private-pam', 'profile_private' => true]);
+        $company->members()->create(['user_id' => $private->id, 'role' => CompanyRole::Owner]);
+        $mate = User::factory()->create();
+        $company->members()->create(['user_id' => $mate->id, 'role' => CompanyRole::Driver]);
+        $job->comments()->create(['user_id' => $private->id, 'body' => 'Nice run']);
+
+        $author = null;
+        $keep = function ($page) use (&$author) {
+            $author = $page->toArray()['props']['comments'][0]['author'];
+        };
+
+        $this->get(route('jobs.show', $job))->assertInertia($keep);
+        $this->assertSame(['name', 'username', 'avatar'], array_keys($author));
+        $this->assertSame('Private Pam', $author['name']);
+
+        $this->actingAs($job->user)->get(route('jobs.show', $job))->assertInertia($keep);
+        $this->assertSame(['name', 'username', 'avatar'], array_keys($author));
+
+        $this->actingAs($mate)->get(route('jobs.show', $job))->assertInertia($keep);
+        $this->assertSame($private->id, $author['id']);
+        $this->assertSame($company->name, $author['company']['name']);
+    }
+
     public function test_no_kudos_for_your_own_job_and_guests_must_sign_in(): void
     {
         $job = $this->job();

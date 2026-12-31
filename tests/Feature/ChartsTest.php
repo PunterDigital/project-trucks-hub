@@ -125,10 +125,33 @@ class ChartsTest extends TestCase
             ->where('chart.0.username', null));
 
         $this->actingAs(User::factory()->create())->get(route('companies.show', $company))
-            ->assertInertia(fn ($page) => $page->where('chart.0.name', 'Private driver'));
+            ->assertInertia(fn ($page) => $page
+                ->where('chart.0.name', 'Private driver')
+                ->where('chart.0.key', 'private-1'));
 
         $this->actingAs($mate)->get(route('companies.show', $company))
             ->assertInertia(fn ($page) => $page->where('chart.0.name', 'Secret Sam'));
+    }
+
+    public function test_a_guest_gets_no_id_of_a_private_driver_in_the_company_chart(): void
+    {
+        $company = Company::factory()->create();
+        $drivers = [];
+        foreach ([300 => true, 200 => false, 100 => true] as $km => $private) {
+            $driver = User::factory()->create(['profile_private' => $private]);
+            $company->members()->create(['user_id' => $driver->id, 'role' => $km === 300 ? CompanyRole::Owner : CompanyRole::Driver]);
+            $this->job($driver, '2026-11-10 12:00:00', $km, ['company_id' => $company->id]);
+            $drivers[] = $driver;
+        }
+
+        $this->assertSame(
+            ['private-1', 'driver-'.$drivers[1]->id, 'private-3'],
+            array_column(Charts::companyDistance($company, null, null), 'key'),
+        );
+        $this->assertSame(
+            array_map(fn (User $d) => 'driver-'.$d->id, $drivers),
+            array_column(Charts::companyDistance($company, $drivers[0], CompanyRole::Owner), 'key'),
+        );
     }
 
     public function test_suspended_drivers_are_left_out_of_the_company_chart(): void

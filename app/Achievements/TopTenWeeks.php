@@ -127,16 +127,16 @@ final class TopTenWeeks
         }
 
         if ($first && self::$pending !== []) {
+            // Rolled back (#7424): start afresh, or no later change in this process is forgotten.
+            DB::afterRollBack(function () {
+                self::$pending = [];
+            });
             DB::afterCommit(function () {
                 $weeks = array_keys(self::$pending);
                 self::$pending = [];
                 foreach ($weeks as $week) {
                     Cache::forget(self::KEY.$week);
                 }
-            });
-            // A batch refused half way (#7454) changed nothing: don't wait for its commit.
-            DB::afterRollBack(function () {
-                self::$pending = [];
             });
         }
     }

@@ -60,11 +60,12 @@ final class Charts
         $users = User::query()->whereKey($topIds)->get()->keyBy('id');
 
         $series = [];
-        foreach ($topIds as $id) {
+        foreach ($topIds as $place => $id) {
             $user = $users->get($id);
             $visible = $user !== null && ($role !== null || $user->isVisibleTo($viewer));
             $series[] = [
-                'key' => 'driver-'.$id,
+                // The key reaches the page too: a private driver's says only their place (#7420).
+                'key' => $visible ? 'driver-'.$id : 'private-'.($place + 1),
                 'name' => $visible ? $user->name : __('Private driver'),
                 'username' => $visible ? $user->username : null,
                 'distance_km' => round($totals[$id], 1),

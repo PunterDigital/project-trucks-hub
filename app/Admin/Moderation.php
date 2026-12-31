@@ -11,13 +11,14 @@ use App\Models\Report;
 use App\Models\User;
 use App\Notifications\HubNotice;
 use App\Support\CompanyRoster;
+use App\Support\ImageStore;
 use App\Sync\JobChecks;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 /**
  * Staff moderation actions (#4651). The admin panel's buttons call these; each one refuses
- * when the item is already in the asked-for state (a stale page), and writes the audit log.
+ * when the item is already in the asked-for state (a stale page, {@see ModerationRefused}), and
+ * saves the change and its audit log entry together: neither stays without the other (#7424).
  */
 class Moderation
 {
@@ -30,10 +31,10 @@ class Moderation
     public static function suspend(User $user, string $reason, ?User $staff = null): void
     {
         if ($user->suspended_at !== null) {
-            throw new RuntimeException('This account is already suspended.');
+            throw new ModerationRefused('This account is already suspended.');
         }
         if ($staff !== null && $staff->is($user)) {
-            throw new RuntimeException('You can’t suspend your own account.');
+            throw new ModerationRefused('You can’t suspend your own account.');
         }
 
         DB::transaction(function () use ($user, $reason, $staff) {
@@ -58,34 +59,40 @@ class Moderation
     public static function liftSuspension(User $user, string $reason, ?User $staff = null): void
     {
         if ($user->suspended_at === null) {
-            throw new RuntimeException('This account isn’t suspended.');
+            throw new ModerationRefused('This account isn’t suspended.');
         }
 
         $before = ['suspended' => true, 'reason' => $user->suspension_reason];
-        $user->forceFill(['suspended_at' => null, 'suspension_reason' => null])->save();
 
-        Audit::record('user.suspension_lifted', $user, $before, ['suspended' => false, 'reason' => $reason], $staff);
+        DB::transaction(function () use ($user, $before, $reason, $staff) {
+            $user->forceFill(['suspended_at' => null, 'suspension_reason' => null])->save();
+            Audit::record('user.suspension_lifted', $user, $before, ['suspended' => false, 'reason' => $reason], $staff);
+        });
     }
 
     public static function hideJob(Delivery $job, string $reason, ?User $staff = null): void
     {
         if ($job->staff_hidden) {
-            throw new RuntimeException('This job is already hidden by staff.');
+            throw new ModerationRefused('This job is already hidden by staff.');
         }
 
-        $job->forceFill(['staff_hidden' => true])->save();
-        Audit::record('job.hidden', $job, ['staff_hidden' => false], ['staff_hidden' => true, 'reason' => $reason], $staff);
+        DB::transaction(function () use ($job, $reason, $staff) {
+            $job->forceFill(['staff_hidden' => true])->save();
+            Audit::record('job.hidden', $job, ['staff_hidden' => false], ['staff_hidden' => true, 'reason' => $reason], $staff);
+        });
         self::refreshProgress($job);
     }
 
     public static function unhideJob(Delivery $job, string $reason, ?User $staff = null): void
     {
         if (! $job->staff_hidden) {
-            throw new RuntimeException('This job isn’t hidden by staff.');
+            throw new ModerationRefused('This job isn’t hidden by staff.');
         }
 
-        $job->forceFill(['staff_hidden' => false])->save();
-        Audit::record('job.unhidden', $job, ['staff_hidden' => true], ['staff_hidden' => false, 'reason' => $reason], $staff);
+        DB::transaction(function () use ($job, $reason, $staff) {
+            $job->forceFill(['staff_hidden' => false])->save();
+            Audit::record('job.unhidden', $job, ['staff_hidden' => true], ['staff_hidden' => false, 'reason' => $reason], $staff);
+        });
         self::refreshProgress($job);
     }
 
@@ -98,10 +105,10 @@ class Moderation
     {
         $state = $job->reviewState();
         if ($state === Delivery::REVIEW_APPROVED) {
-            throw new RuntimeException('This job is already approved.');
+            throw new ModerationRefused('This job is already approved.');
         }
         if ($state === null) {
-            throw new RuntimeException('This job isn’t waiting for a review.');
+            throw new ModerationRefused('This job isn’t waiting for a review.');
         }
 
         self::review($job, Delivery::REVIEW_APPROVED, $note, $staff, 'job.approved');
@@ -114,7 +121,7 @@ class Moderation
     public static function rejectJob(Delivery $job, string $reason, ?User $staff = null): void
     {
         if ($job->review === Delivery::REVIEW_REJECTED) {
-            throw new RuntimeException('This job is already rejected.');
+            throw new ModerationRefused('This job is already rejected.');
         }
 
         self::review($job, Delivery::REVIEW_REJECTED, $reason, $staff, 'job.rejected');
@@ -123,15 +130,17 @@ class Moderation
     private static function review(Delivery $job, string $decision, string $note, ?User $staff, string $action): void
     {
         $before = ['review' => $job->reviewState(), 'review_note' => $job->review_note];
-        $job->forceFill([
-            'review' => $decision,
-            'review_note' => $note,
-            'reviewed_at' => now(),
-            'hub_held' => false,
-            'staff_reviewed' => true,
-        ])->save();
 
-        Audit::record($action, $job, $before, ['review' => $decision, 'review_note' => $note], $staff);
+        DB::transaction(function () use ($job, $decision, $note, $staff, $action, $before) {
+            $job->forceFill([
+                'review' => $decision,
+                'review_note' => $note,
+                'reviewed_at' => now(),
+                'hub_held' => false,
+                'staff_reviewed' => true,
+            ])->save();
+            Audit::record($action, $job, $before, ['review' => $decision, 'review_note' => $note], $staff);
+        });
         self::refreshProgress($job);
     }
 
@@ -159,59 +168,71 @@ class Moderation
             $slug = 'company-'.$company->id.'-'.$n;
         }
 
-        // The logo and banner go too (#4644): they're part of what a company shows the world.
-        $company->forgetImages();
-        $company->forceFill([
-            'name' => $name,
-            // Tags are 2–5 capitals or digits; past C9999 fall back to a free 5-character one.
-            'tag' => strlen($tag) <= 5 && ! Company::query()->where('tag', $tag)->whereKeyNot($company->id)->exists()
-                ? $tag
-                : self::freeTag(),
-            'slug' => $slug,
-            'description' => null,
-        ])->save();
+        DB::transaction(function () use ($company, $name, $tag, $slug, $before, $reason, $staff) {
+            $company->forceFill([
+                'name' => $name,
+                // Tags are 2–5 capitals or digits; past C9999 fall back to a free 5-character one.
+                'tag' => strlen($tag) <= 5 && ! Company::query()->where('tag', $tag)->whereKeyNot($company->id)->exists()
+                    ? $tag
+                    : self::freeTag(),
+                'slug' => $slug,
+                'description' => null,
+                'logo_path' => null,
+                'banner_path' => null,
+            ])->save();
 
-        Audit::record('company.profile_reset', $company, $before, [
-            ...$company->only(['name', 'tag', 'slug', 'description', 'logo_path', 'banner_path']),
-            'reason' => $reason,
-        ], $staff);
+            Audit::record('company.profile_reset', $company, $before, [
+                ...$company->only(['name', 'tag', 'slug', 'description', 'logo_path', 'banner_path']),
+                'reason' => $reason,
+            ], $staff);
+        });
+
+        // The logo and banner go too (#4644): they're part of what a company shows the world.
+        // The files last, since a rollback can't bring them back.
+        ImageStore::delete($before['logo_path']);
+        ImageStore::delete($before['banner_path']);
     }
 
     /** Takes a driver out of a company. The owner can't be removed this way. */
     public static function removeMember(CompanyMember $member, string $reason, ?User $staff = null): void
     {
         if ($member->role === CompanyRole::Owner) {
-            throw new RuntimeException('The owner can’t be removed. Suspend the account or reset the company instead.');
+            throw new ModerationRefused('The owner can’t be removed. Suspend the account or reset the company instead.');
         }
 
         $member->loadMissing('user', 'company');
-        CompanyRoster::remove($member, $staff);
-        $member->user->notify(HubNotice::removedFromCompany($member->company));
 
-        Audit::record('company.member_removed', $member->company, [
-            'member' => $member->user->name,
-            'role' => $member->role->value,
-        ], ['member' => null, 'reason' => $reason], $staff);
+        DB::transaction(function () use ($member, $reason, $staff) {
+            CompanyRoster::remove($member, $staff);
+            Audit::record('company.member_removed', $member->company, [
+                'member' => $member->user->name,
+                'role' => $member->role->value,
+            ], ['member' => null, 'reason' => $reason], $staff);
+        });
+
+        $member->user->notify(HubNotice::removedFromCompany($member->company));
     }
 
     public static function resolveReport(Report $report, string $note, ?User $staff = null): void
     {
         if (! $report->isOpen()) {
-            throw new RuntimeException('This report is already resolved.');
+            throw new ModerationRefused('This report is already resolved.');
         }
 
-        $report->forceFill([
-            'status' => Report::RESOLVED,
-            'resolved_by' => $staff?->id,
-            'resolution_note' => $note,
-            'resolved_at' => now(),
-        ])->save();
+        DB::transaction(function () use ($report, $note, $staff) {
+            $report->forceFill([
+                'status' => Report::RESOLVED,
+                'resolved_by' => $staff?->id,
+                'resolution_note' => $note,
+                'resolved_at' => now(),
+            ])->save();
 
-        Audit::record('report.resolved', $report, ['status' => Report::OPEN], [
-            'status' => Report::RESOLVED,
-            'item' => $report->typeLabel().': '.$report->itemLabel(),
-            'note' => $note,
-        ], $staff);
+            Audit::record('report.resolved', $report, ['status' => Report::OPEN], [
+                'status' => Report::RESOLVED,
+                'item' => $report->typeLabel().': '.$report->itemLabel(),
+                'note' => $note,
+            ], $staff);
+        });
     }
 
     private static function freeTag(): string

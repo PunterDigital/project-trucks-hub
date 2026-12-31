@@ -164,9 +164,10 @@ defineOptions({
             </li>
             <li>
                 <strong>Comments and kudos</strong> are shown to everyone who
-                can see the job, with your name, even if your own profile is
-                private. The job's driver can delete any comment on it, and you
-                can delete your own.
+                can see the job, with your name, username and picture, even if
+                your own profile is private (your level and company then show
+                only to your company mates). The job's driver can delete any
+                comment on it, and you can delete your own.
             </li>
         </ul>
 
@@ -223,7 +224,10 @@ defineOptions({
             Profile) removes your profile, jobs, live status, linked apps,
             company memberships, applications, kudos, comments and follows
             straight away. Deleting a job also removes the kudos and comments on
-            it.
+            it. If staff rejected or hid a job, or our checks flagged it, we
+            keep a short record of that after you delete the job, so it can't be
+            sent again to get around the decision. That record goes when you
+            delete your account.
         </p>
 
         <h2>Questions</h2>

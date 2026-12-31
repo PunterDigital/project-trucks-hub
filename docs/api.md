@@ -172,6 +172,10 @@ have that job (never synced, or a manual job), 422 without a boolean `hidden`.
 
 The driver deleted the job in the app. 204 (also when it was never synced).
 
+A job that staff rejected or hid, or that the Hub's checks flagged, leaves a short record of that
+(#7468): sent again with the same `id` it comes back with the same `review` and `hub_flag_reason`,
+and a job with the same cities, cargo and completion time under another `id` is `"pending"`.
+
 ## 4. Live status ("on the road")
 
 ### `PUT /status`
@@ -240,9 +244,10 @@ The Hub re-checks every delivered or late job it receives (`config/anticheat.php
 speed over 150 km/h per in-game hour (#4771: the game's odometer counts game kilometres, ~19 per
 real one on roads, so a real-time average means nothing), more than 3,000 km per real hour (the
 only speed check for jobs without `game_duration_min`), under 1 km, `avg_speed_kmh` or
-`duration_sec` that don't match the distance, the game time and the job's start/end times, income far above what the distance pays, a
+`duration_sec` that don't match the distance, the game time and the job's start/end times (a
+`duration_sec` of 0 with a distance never does), income far above what the distance pays, a
 `completed_at` in the future, more than 24 h driven on one UTC day, and more than 6 jobs
-completed within an hour (held for review). A Hub flag stays put: re-syncing the job never
+completed within any one hour, in whatever order they are sent (held for review). A Hub flag stays put: re-syncing the job never
 clears it. Cancelled jobs show on the driver's profile but count for
 nothing. Drivers with a private profile stay off the public feed and the driver leaderboard;
 their jobs still count for their company.

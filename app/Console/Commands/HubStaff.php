@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Admin\Audit;
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Grants or revokes access to the admin panel (#4664). The only way in: the panel has no page
@@ -35,13 +36,15 @@ class HubStaff extends Command
             return self::SUCCESS;
         }
 
-        $user->forceFill(['is_staff' => $staff])->save();
-        Audit::record(
-            $staff ? 'staff.granted' : 'staff.revoked',
-            $user,
-            before: ['is_staff' => ! $staff],
-            after: ['is_staff' => $staff],
-        );
+        DB::transaction(function () use ($user, $staff) {
+            $user->forceFill(['is_staff' => $staff])->save();
+            Audit::record(
+                $staff ? 'staff.granted' : 'staff.revoked',
+                $user,
+                before: ['is_staff' => ! $staff],
+                after: ['is_staff' => $staff],
+            );
+        });
 
         if ($staff) {
             $this->info("{$user->name} is now staff.");

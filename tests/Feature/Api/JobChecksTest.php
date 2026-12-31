@@ -83,6 +83,14 @@ class JobChecksTest extends TestCase
                 ['duration_sec' => 0, 'avg_speed_kmh' => 0],
                 'Distance and driving time don\'t match',
             ],
+            'a game time but no driving time' => [
+                ['duration_sec' => 0, 'game_duration_min' => 240, 'avg_speed_kmh' => 72.8],
+                'Distance and driving time don\'t match',
+            ],
+            'far more game time than the real time can hold' => [
+                ['distance_km' => 3000, 'duration_sec' => 3600, 'game_duration_min' => 7200, 'avg_speed_kmh' => 25, 'started_at' => '2026-11-14T13:00:00Z'],
+                'Distance and driving time don\'t match',
+            ],
             'kilometres with no game time' => [
                 ['game_duration_min' => 0, 'avg_speed_kmh' => 0],
                 'Distance and driving time don\'t match',
@@ -178,6 +186,74 @@ class JobChecksTest extends TestCase
         Delivery::query()->delete();
         $jobs[0]['status'] = 'CANCELLED';
         $this->sync($jobs)->assertOk()->assertJsonPath('jobs.6.hub_flag_reason', null);
+    }
+
+    /** @return list<array<string, mixed>> seven short jobs, nine minutes apart, oldest first */
+    private static function sevenQuickJobs(): array
+    {
+        return array_map(function (int $i) {
+            $done = Carbon::parse('2026-11-14 16:00:00', 'UTC')->addMinutes($i * 9);
+
+            return JobSyncTest::job([
+                'id' => "quick-$i",
+                'distance_km' => 10,
+                'duration_sec' => 480,
+                'avg_speed_kmh' => 75,
+                'declared_income' => 900,
+                'started_at' => $done->copy()->subSeconds(480)->toIso8601String(),
+                'completed_at' => $done->toIso8601String(),
+            ]);
+        }, range(0, 6));
+    }
+
+    public function test_the_order_jobs_are_sent_in_does_not_change_the_hourly_limit(): void
+    {
+        $jobs = self::sevenQuickJobs();
+        $middleLast = [...array_slice($jobs, 0, 3), ...array_slice($jobs, 4), $jobs[3]];
+
+        foreach ([array_reverse($jobs), $middleLast] as $order) {
+            $this->sync($order)->assertOk()
+                ->assertJsonPath('jobs.5.hub_flag_reason', null)
+                ->assertJsonPath('jobs.6.hub_flag_reason', 'Held for review: more than 6 jobs in an hour');
+            $this->assertSame(6, Delivery::query()->counted()->count());
+
+            Delivery::query()->toBase()->delete();
+        }
+    }
+
+    public function test_sending_the_same_batch_again_holds_no_more_jobs(): void
+    {
+        $this->sync(self::sevenQuickJobs())->assertOk();
+        $this->sync(self::sevenQuickJobs())->assertOk();
+        $this->assertSame(6, Delivery::query()->counted()->count());
+
+        // Also once staff have approved the seventh.
+        $this->approve($this->stored('quick-6'));
+        $this->sync(self::sevenQuickJobs())->assertOk();
+        $this->assertSame(7, Delivery::query()->counted()->count());
+    }
+
+    public function test_jobs_on_both_sides_that_share_no_hour_are_fine(): void
+    {
+        $jobs = self::sevenQuickJobs();
+        foreach ($jobs as $i => &$job) {
+            $done = Carbon::parse('2026-11-14 15:00:00', 'UTC')->addMinutes($i * 11);
+            $job['started_at'] = $done->copy()->subSeconds(480)->toIso8601String();
+            $job['completed_at'] = $done->toIso8601String();
+        }
+
+        $this->sync([...array_slice($jobs, 0, 3), ...array_slice($jobs, 4), $jobs[3]])->assertOk()
+            ->assertJsonPath('jobs.6.hub_flag_reason', null);
+        $this->assertSame(7, Delivery::query()->counted()->count());
+    }
+
+    /** Sleeping skips nine game hours in a few real seconds. */
+    public function test_a_job_with_rests_on_the_way_passes(): void
+    {
+        $this->sync([JobSyncTest::job([
+            'distance_km' => 1300, 'duration_sec' => 4200, 'game_duration_min' => 2400, 'avg_speed_kmh' => 32.5,
+            'declared_income' => 60000, 'started_at' => '2026-11-14T12:45:00Z',
+        ])])->assertOk()->assertJsonPath('jobs.0.hub_flag_reason', null);
     }
 
     public function test_a_resync_never_clears_a_hub_flag(): void

@@ -44,6 +44,20 @@ class ProfileUpdateTest extends TestCase
         $this->assertNull($user->email_verified_at);
     }
 
+    public function test_a_name_has_at_most_sixty_characters(): void
+    {
+        $user = User::factory()->create();
+        $save = fn (string $name) => $this->actingAs($user)->patch(route('profile.update'), [
+            'name' => $name,
+            'username' => $user->username,
+            'email' => $user->email,
+        ]);
+
+        $save(str_repeat('ü', 61))->assertSessionHasErrors('name');
+        $save(str_repeat('ü', 60))->assertSessionHasNoErrors();
+        $this->assertSame(60, mb_strlen($user->refresh()->name));
+    }
+
     public function test_email_is_stored_in_lowercase_so_the_user_can_still_log_in()
     {
         $user = User::factory()->create();

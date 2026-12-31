@@ -83,10 +83,7 @@ class JobChecks
 
         if ($reasons === []) {
             $max = (int) $config['max_jobs_per_hour'];
-            if (self::others($job)
-                ->whereIn('status', DeliveryStatus::counted())
-                ->whereBetween('completed_at', [$job->completed_at->copy()->subHour(), $job->completed_at])
-                ->count() + 1 > $max) {
+            if (self::busiestHour($job) > $max) {
                 return ['reasons' => [sprintf('Held for review: more than %d jobs in an hour', $max)], 'held' => true];
             }
         }
@@ -138,9 +135,19 @@ class JobChecks
             return true;
         }
 
-        // Kilometres with no time to drive them (no real time, or a game time of zero).
+        // Kilometres with no time to drive them: no real time (whatever the game time says,
+        // #7462), or a game time of zero.
+        if (($duration === 0 || $computedSpeed === null) && $distance >= $minKm) {
+            return true;
+        }
         if ($computedSpeed === null) {
-            return $distance >= $minKm;
+            return false;
+        }
+
+        // More game time than the real time can hold, even with rests and ferries (#7462).
+        $maxGameMinutes = $duration / 60 * (float) $config['max_game_time_scale'] + (int) $config['game_time_skip_min'];
+        if ($job->game_duration_min !== null && $job->game_duration_min > $maxGameMinutes) {
+            return true;
         }
 
         // The reported average isn't distance / (game) time.
@@ -157,6 +164,33 @@ class JobChecks
         return (int) self::others($job)
             ->whereBetween('completed_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
             ->sum('duration_sec');
+    }
+
+    /**
+     * The most jobs completed in any one hour that includes this one, whichever order they were
+     * sent in (#7462). Other jobs that wait for a review or were reviewed don't add to it: the
+     * hour already lost those, so sending a good job again never holds it because of them.
+     */
+    private static function busiestHour(Delivery $job): int
+    {
+        $at = $job->completed_at->getTimestamp();
+        $times = self::others($job)
+            ->whereIn('status', DeliveryStatus::counted())
+            ->whereNull('review')
+            ->whereNull('hub_flag_reason')
+            ->where('flagged', false)
+            ->whereBetween('completed_at', [$job->completed_at->copy()->subHour(), $job->completed_at->copy()->addHour()])
+            ->toBase()
+            ->pluck('completed_at')
+            ->map(fn ($time) => Carbon::parse($time, 'UTC')->getTimestamp())
+            ->push($at)
+            ->sort()
+            ->values();
+
+        return (int) $times
+            ->filter(fn (int $start) => $start <= $at)
+            ->map(fn (int $start) => $times->filter(fn (int $time) => $time >= $start && $time <= $start + 3600)->count())
+            ->max();
     }
 
     /** @return Builder<Delivery> */

@@ -3,6 +3,7 @@
 namespace App\Filament;
 
 use App\Admin\Moderation;
+use App\Admin\ModerationRefused;
 use App\Models\User;
 use Closure;
 use Filament\Actions\Action;
@@ -15,7 +16,8 @@ use RuntimeException;
 /**
  * A staff moderation button (#4651): confirmation modal with a required reason, then one of
  * {@see Moderation}'s methods. When the record has changed since the page loaded
- * (another staff member got there first), the method refuses and the toast says why.
+ * (another staff member got there first), the method refuses and the toast says why. Any other
+ * error goes to the exception handler, never into the toast (#7424).
  */
 final class ModerationAction
 {
@@ -68,7 +70,7 @@ final class ModerationAction
                     } elseif ($run !== null) {
                         $run($record, $reason, $staff);
                     }
-                } catch (RuntimeException $e) {
+                } catch (ModerationRefused $e) {
                     Notification::make()->title($e->getMessage())->danger()->send();
 
                     return;
