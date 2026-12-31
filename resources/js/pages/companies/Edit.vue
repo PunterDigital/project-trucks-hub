@@ -7,6 +7,8 @@ import CompanyForm from '@/components/hub/CompanyForm.vue';
 import CompanyInvites from '@/components/hub/CompanyInvites.vue';
 import CompanyRanksEditor from '@/components/hub/CompanyRanksEditor.vue';
 import type { CompanyInvite } from '@/components/hub/CompanyInvites.vue';
+import CompanyRemovals from '@/components/hub/CompanyRemovals.vue';
+import type { CompanyRemoval } from '@/components/hub/CompanyRemovals.vue';
 import ImageUpload from '@/components/hub/ImageUpload.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -38,6 +40,7 @@ defineProps<{
         error: string | null;
     };
     invites: CompanyInvite[];
+    removals: CompanyRemoval[];
     questions: ApplicationQuestion[];
     ranks: CompanyRank[];
     activity: { min_km: number | null; min_deliveries: number | null };
@@ -92,6 +95,8 @@ const webhookPlaceholder = 'https://discord.com/api/webhooks/…';
         </section>
 
         <CompanyInvites :slug="company.slug" :invites="invites" />
+
+        <CompanyRemovals :slug="company.slug" :removals="removals" />
 
         <ApplicationQuestionsEditor
             :slug="company.slug"

@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
 use Sentry\State\Scope;
 use SocialiteProviders\Manager\SocialiteWasCalled;
 
@@ -123,6 +124,15 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('device-token', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
         // Runs after auth:sanctum, so there is always a user.
         RateLimiter::for('sync', fn (Request $request) => Limit::perMinute(120)->by('sync:'.$request->user()->id));
+        // Joining, leaving, applying and withdrawing share one limit: each can email a company's
+        // owner or post to its Discord (#7450).
+        RateLimiter::for('company-membership', fn (Request $request) => Limit::perHour(10)
+            ->by('company-membership:'.$request->user()->id)
+            ->response(function () {
+                Inertia::flash('toast', ['type' => 'error', 'message' => __('You’ve joined, left or applied to companies a lot in the last hour. Try again later.')]);
+
+                return back(303);
+            }));
     }
 
     /**

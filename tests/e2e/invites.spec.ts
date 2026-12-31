@@ -87,12 +87,36 @@ test('a guest signs in from an invite link, joins, and the link is revoked', asy
     await expect(gwen).toHaveURL(link);
     await gwen.locator('[data-test="accept-invite"]').click();
     await expect(gwen).toHaveURL(/\/companies\/invite-only-freight$/);
-    await gwenContext.close();
 
-    // Ivy sees one use, then revokes the link.
+    // Ivy sees one use.
     await page.reload();
     const row = page.locator('#invites [data-test="invite"]');
     await expect(row.locator('[data-test="invite-uses"]')).toHaveText('1 used');
+
+    // Removed drivers stay out, live link or not, until they're let back in (#7475).
+    await page.goto('/companies/invite-only-freight');
+    page.once('dialog', (dialog) => dialog.accept());
+    await page
+        .getByRole('listitem')
+        .filter({ hasText: 'Gwen Guest' })
+        .getByRole('button', { name: 'Remove', exact: true })
+        .click();
+    await expect(
+        page.getByText('Gwen Guest was removed from the company.'),
+    ).toBeVisible();
+    await gwen.goto(link);
+    await expect(gwen.locator('[data-test="invite-problem"]')).toContainText(
+        'You were removed from this company.',
+    );
+    await page.goto('/companies/invite-only-freight/edit');
+    await page.getByRole('button', { name: 'Let Gwen Guest back in' }).click();
+    await expect(page.getByText('Gwen Guest can join again.')).toBeVisible();
+    await expect(page.locator('#removals')).toHaveCount(0);
+    await gwen.goto(link);
+    await expect(gwen.locator('[data-test="accept-invite"]')).toBeVisible();
+    await gwenContext.close();
+
+    // Then she revokes the link.
     page.once('dialog', (dialog) => dialog.accept());
     await row.getByRole('button', { name: 'Revoke' }).click();
     await expect(page.getByText('Invite link revoked.')).toBeVisible();
