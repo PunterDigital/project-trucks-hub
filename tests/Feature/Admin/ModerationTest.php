@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Admin\Moderation;
+use App\Admin\ModerationRefused;
 use App\Enums\CompanyRole;
 use App\Filament\Resources\Companies\Pages\ViewCompany;
 use App\Filament\Resources\Deliveries\Pages\ViewDelivery;
@@ -19,8 +20,11 @@ use App\Models\User;
 use App\Support\Leaderboard;
 use App\Support\Period;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Feature\Api\JobSyncTest;
 use Tests\TestCase;
@@ -404,7 +408,91 @@ class ModerationTest extends TestCase
         $this->assertDatabaseHas('admin_audit_log', ['action' => 'company.member_removed', 'target_id' => $company->id]);
 
         $ownerMember = $company->members()->where('user_id', $owner->id)->firstOrFail();
-        $this->expectException(RuntimeException::class);
+        $this->expectException(ModerationRefused::class);
         Moderation::removeMember($ownerMember, 'No', $staff);
+    }
+
+    // --- The audit log (#7424) -------------------------------------------------------------
+
+    public function test_a_driver_with_a_very_long_name_can_be_suspended(): void
+    {
+        $staff = $this->staff();
+        $staff->forceFill(['name' => str_repeat('ß', 255)])->save();
+        $driver = User::factory()->create(['name' => str_repeat('ü', 255), 'email' => 'long@example.com']);
+
+        Moderation::suspend($driver, 'Spam', $staff);
+
+        $this->assertTrue($driver->refresh()->isSuspended());
+        $log = AdminAuditLog::query()->where('action', 'user.suspended')->firstOrFail();
+        $this->assertLessThanOrEqual(255, mb_strlen((string) $log->target_label));
+        $this->assertStringEndsWith('(long@example.com)', (string) $log->target_label);
+        $this->assertSame(255, mb_strlen((string) $log->staff_name));
+
+        // The address alone can fill the column.
+        $driver->forceFill(['email' => str_repeat('a', 243).'@example.com'])->save();
+        Moderation::liftSuspension($driver, 'Sorted', $staff);
+        $log = AdminAuditLog::query()->where('action', 'user.suspension_lifted')->firstOrFail();
+        $this->assertSame(255, mb_strlen((string) $log->target_label));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function actions(): array
+    {
+        return array_combine($names = ['liftSuspension', 'hideJob', 'unhideJob', 'approveJob', 'rejectJob', 'resetCompany', 'removeMember', 'resolveReport'], array_map(fn (string $n) => [$n], $names));
+    }
+
+    #[DataProvider('actions')]
+    public function test_an_action_that_cant_be_logged_changes_nothing(string $action): void
+    {
+        $staff = $this->staff();
+        $driver = User::factory()->create();
+        if ($action === 'liftSuspension') {
+            $driver->forceFill(['suspended_at' => now(), 'suspension_reason' => 'Spam'])->save();
+        }
+        $job = Delivery::factory()->for($driver)->create(['flagged' => $action === 'approveJob']);
+        $job->forceFill(['staff_hidden' => $action === 'unhideJob'])->save();
+        $company = Company::factory()->create();
+        $member = $company->members()->create(['user_id' => $driver->id, 'role' => CompanyRole::Driver]);
+        $this->report(User::factory()->create(), 'company', $company->id)->assertSessionHasNoErrors();
+        $report = Report::query()->firstOrFail();
+
+        $rows = fn () => array_map(
+            fn (string $table) => DB::table($table)->orderBy('id')->get()->toJson(),
+            ['users', 'deliveries', 'companies', 'company_members', 'company_removals', 'reports', 'notifications'],
+        );
+        $before = $rows();
+        AdminAuditLog::creating(fn () => throw new LogicException('The log is down'));
+
+        try {
+            match ($action) {
+                'liftSuspension' => Moderation::liftSuspension($driver, 'x', $staff),
+                'hideJob' => Moderation::hideJob($job, 'x', $staff),
+                'unhideJob' => Moderation::unhideJob($job, 'x', $staff),
+                'approveJob' => Moderation::approveJob($job, 'x', $staff),
+                'rejectJob' => Moderation::rejectJob($job, 'x', $staff),
+                'resetCompany' => Moderation::resetCompanyProfile($company, 'x', $staff),
+                'removeMember' => Moderation::removeMember($member, 'x', $staff),
+                'resolveReport' => Moderation::resolveReport($report, 'x', $staff),
+            };
+            $this->fail('The action went ahead without a log entry.');
+        } catch (LogicException) {
+            $this->assertSame($before, $rows());
+        }
+    }
+
+    public function test_an_unexpected_error_goes_to_the_error_log_and_not_to_the_toast(): void
+    {
+        $driver = User::factory()->create();
+        $this->actingAs($this->staff());
+        $page = Livewire::test(ViewUser::class, ['record' => $driver->getKey()]);
+        AdminAuditLog::creating(fn () => throw new RuntimeException('SQLSTATE[HY000] secret-host'));
+
+        try {
+            $page->callAction('suspend', data: ['reason' => 'Spam']);
+            $this->fail('The error was swallowed.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('secret-host', $e->getMessage());
+        }
+        $this->assertFalse($driver->refresh()->isSuspended());
     }
 }

@@ -33,7 +33,7 @@ class DeliveryController extends Controller
                 'id' => $c->id,
                 'body' => $c->body,
                 'created_at' => $c->created_at?->toIso8601String(),
-                'author' => $c->user->publicSummary(),
+                'author' => $c->user->summaryFor($viewer),
                 'can_delete' => $c->setRelation('delivery', $delivery)->canBeDeletedBy($viewer),
             ])
             ->values()

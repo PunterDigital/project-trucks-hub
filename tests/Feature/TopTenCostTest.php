@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Achievements\Progress;
+use App\Achievements\TopTenWeeks;
 use App\Admin\Moderation;
 use App\Enums\CompanyRole;
 use App\Enums\DeliveryStatus;
@@ -12,9 +13,11 @@ use App\Models\Delivery;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use LogicException;
 use Tests\Feature\Api\JobSyncTest;
 use Tests\TestCase;
 
@@ -103,6 +106,28 @@ class TopTenCostTest extends TestCase
         // Constant in weeks driven: the week leaders come from one cache read.
         $this->assertSame($counts[2], $counts[20]);
         $this->assertLessThanOrEqual(40, $counts[20]);
+    }
+
+    public function test_a_rolled_back_change_does_not_stop_later_ones_from_forgetting_the_week(): void
+    {
+        $week = $this->now->subWeek();
+        $job = $this->job(User::factory()->create(), $week, 1000);
+        $driver = User::factory()->create();
+        $monday = TopTenWeeks::weekOf($week);
+        TopTenWeeks::firstWeek($driver, [$monday => 1.0]);
+        $this->assertTrue(Cache::has('progress.top-ten.v1.'.$monday));
+
+        try {
+            DB::transaction(function () use ($job) {
+                $job->forceFill(['staff_hidden' => true])->save();
+                throw new LogicException('Rolled back');
+            });
+        } catch (LogicException) {
+            $this->assertTrue(Cache::has('progress.top-ten.v1.'.$monday));
+        }
+
+        Moderation::hideJob($job->refresh(), 'Cheated');
+        $this->assertFalse(Cache::has('progress.top-ten.v1.'.$monday));
     }
 
     public function test_top_ten_follows_a_moderation_change_in_a_past_week(): void

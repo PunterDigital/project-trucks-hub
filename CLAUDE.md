@@ -42,6 +42,11 @@ without a full build.
   limit is per **in-game** hour (`game_duration_min`, sent by ProjectTrucks 0.11+); every job
   also gets a 3,000 km per real hour limit, the only one for older apps. Before this every
   recorded job was flagged; the migration re-ran the checks once (`JobChecks::recheckSpeedFlags`).
+  #7462: a job with km but `duration_sec` 0 fails whatever its game time is. `game_duration_min`
+  is clock time in the game, sleep and ferries included, so its ratio to real time legitimately
+  passes 20: the limit is `max_game_time_scale` (40) plus `game_time_skip_min` (3 days). The
+  hourly limit looks at every hour around the job and skips other held, flagged or reviewed
+  jobs, so a re-sync of a good batch holds nothing new.
 - Game figures (#5227): `game_revenue`, `earned_xp`, `cargo_damage`, `costs` (the job's
   tolls + fines + fares) and `cancel_penalty` are optional in the sync API (ProjectTrucks
   0.12+ with scs-telemetry), null otherwise. `income` stays the offered (declared) income;
@@ -291,6 +296,10 @@ without a full build.
       the approval (`isDirty` on the synced fields).
     - Companies: Reset name and description (name/tag/slug → "Company 12"/"C12"/"company-12",
       description, logo and banner removed), Remove member (never the owner).
+- Every `Moderation` method saves its change and the audit entry in one `DB::transaction` (#7424);
+  mails, bells and image files come after it. A refusal is `App\Admin\ModerationRefused` (its
+  message is the toast); `ModerationAction` catches only that, so database errors reach Sentry
+  and staff never read SQL. `Audit` cuts long names to the column. New actions do the same.
 - E2E (`moderation.spec.ts`): rex-report reports troll-tom; mo-mod (staff, its own TOTP
   secret) resolves it and suspends/lifts susie-suspend. Fortify refuses a reused TOTP code, so
   `logInWithTotp` (`tests/e2e/totp.ts`) waits for the next 30 s window before a second
@@ -307,6 +316,12 @@ without a full build.
   job shows only to its driver (job page, profile list, feeds, company page, link previews) and
   counts nowhere. Approved jobs show and count even with the app's flag. Discord posts only
   cleared jobs; one approved later isn't posted.
+- Deleted jobs (#7468): `Delivery`'s `deleting` event (and `JobDecisions::rememberAll()` for the
+  mass delete in Settings → Privacy) keeps a `job_decisions` row for a job that was rejected,
+  hidden by staff or Hub-flagged: driver, `client_id`, the decision, a fingerprint (cities, cargo,
+  2-minute completion time). `JobSyncController` gives a returning id its decision back and holds
+  a look-alike under another id for review. Approvals aren't kept. Rows go with the account. A new
+  mass delete of a driver's jobs must call `rememberAll()` first.
 - Driver's view: `JobStatusBadge` "Pending review" / "Rejected"; the job page says why
   (`review_reasons`, `Delivery::REVIEW_TIME` "Reviews usually take no more than 12 hours.") or
   shows the rejection note. Summaries carry `review` instead of the old `flagged`.
@@ -430,6 +445,9 @@ without a full build.
   the scope shows 0. Suspended drivers' kudos and comments are left out of counts and lists.
 - Bell only (no email): `KudosReceived` (once per giver and job, so take-back + give again
   doesn't ring twice) and `CommentReceived` (links to `#comments`). Nothing for your own job.
+- Comment authors go out through `User::summaryFor($viewer)` (#7420): a private driver the viewer
+  can't see is name, username and avatar only (no id, level, rank or company). Use it wherever a
+  private driver shows by name; `Charts::companyDistance()` keys such a driver `private-<place>`.
 - Privacy export lists kudos given and comments written; the privacy page says comments show
   with your name to anyone who can see the job, even from a private profile.
 - E2E: Kira Kudos reacts to Jack Job's Rotterdam → Lyon job (`reactions.spec.ts`). The job is

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Achievements\TopTenWeeks;
 use App\Enums\DeliveryStatus;
 use App\Sync\JobChecks;
+use App\Sync\JobDecisions;
 use Closure;
 use Database\Factories\DeliveryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -107,6 +108,8 @@ class Delivery extends Model
                 TopTenWeeks::forget($job->completed_at, $job->getOriginal('completed_at'));
             }
         });
+        // A staff decision or Hub flag outlives the job (#7468).
+        static::deleting(fn (Delivery $job) => JobDecisions::remember($job));
         static::deleted(fn (Delivery $job) => TopTenWeeks::forget($job->completed_at));
     }
 

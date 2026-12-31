@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Companies\Pages;
 
 use App\Admin\Moderation;
+use App\Admin\ModerationRefused;
 use App\Enums\CompanyRole;
 use App\Filament\ModerationAction;
 use App\Filament\Resources\Companies\CompanyResource;
@@ -12,7 +13,6 @@ use App\Models\User;
 use Filament\Forms\Components\Select;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
-use RuntimeException;
 
 class ViewCompany extends ViewRecord
 {
@@ -53,7 +53,7 @@ class ViewCompany extends ViewRecord
                 runWithData: function (Company $record, array $data, string $reason, ?User $staff): void {
                     $member = $record->members()->whereKey((int) $data['member'])->first();
                     if ($member === null) {
-                        throw new RuntimeException('That driver is no longer in this company.');
+                        throw new ModerationRefused('That driver is no longer in this company.');
                     }
                     Moderation::removeMember($member, $reason, $staff);
                     $record->load('members.user');

@@ -21,6 +21,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Drivers in the admin panel (#4664): read-only, plus "Revoke linked apps".
@@ -166,9 +167,13 @@ class UserResource extends Resource
             ->modalDescription('Every ProjectTrucks app linked to this account stops syncing until the driver links it again.')
             ->modalSubmitActionLabel('Revoke')
             ->action(function (User $record): void {
-                $count = $record->tokens()->count();
-                $record->tokens()->delete();
-                Audit::record('user.linked_apps_revoked', $record, ['linked_apps' => $count], ['linked_apps' => 0]);
+                $count = DB::transaction(function () use ($record): int {
+                    $count = $record->tokens()->count();
+                    $record->tokens()->delete();
+                    Audit::record('user.linked_apps_revoked', $record, ['linked_apps' => $count], ['linked_apps' => 0]);
+
+                    return $count;
+                });
 
                 Notification::make()
                     ->title($count === 1 ? '1 linked app revoked' : "{$count} linked apps revoked")

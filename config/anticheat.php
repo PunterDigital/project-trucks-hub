@@ -29,6 +29,12 @@ return [
     // time between started_at and completed_at (plus this slack for clock rounding).
     'duration_slack_sec' => 300,
 
+    // Game time (game_duration_min) runs at most ~20x real time while driving, but sleeping and
+    // ferries skip hours at once and are part of it. So a job may have this many game minutes per
+    // real minute (20, doubled for the 9 h rest every 11 h) plus this many skipped minutes (3 days).
+    'max_game_time_scale' => 40,
+    'game_time_skip_min' => 4320,
+
     // Income above `income_flat + distance_km * income_per_km` is more than any cargo pays.
     // Kept generous: special transport pays far more per km than a normal load.
     'income_per_km' => 300,
@@ -40,7 +46,8 @@ return [
     // Driving time on one UTC day (by completed_at), across all of a driver's jobs.
     'max_driving_sec_per_day' => 86400,
 
-    // More jobs than this completed within any hour are held for review, not counted.
+    // More jobs than this completed within any hour are held for review, not counted. Every hour
+    // that includes the job is looked at, so the order they are sent in makes no difference.
     'max_jobs_per_hour' => 6,
 
 ];

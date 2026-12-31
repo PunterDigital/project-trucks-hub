@@ -25,13 +25,14 @@ trait ProfileValidationRules
     }
 
     /**
-     * Get the validation rules used to validate user names.
+     * Get the validation rules used to validate user names. A longer name from before the limit
+     * (#7424) stays until the driver next saves their profile.
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
      */
     protected function nameRules(): array
     {
-        return ['required', 'string', 'max:255'];
+        return ['required', 'string', 'max:60'];
     }
 
     /**
