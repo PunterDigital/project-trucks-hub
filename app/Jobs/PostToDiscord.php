@@ -60,6 +60,12 @@ class PostToDiscord implements ShouldQueue
 
         // Rate limited: wait as long as Discord asks (this still counts as an attempt).
         if ($response->status() === 429 && $this->job !== null) {
+            // Still too busy on the last try: this one post is dropped. The webhook itself is
+            // fine, so it stays on (#7450).
+            if ($this->attempts() >= $this->tries) {
+                return;
+            }
+
             $this->release((int) ceil((float) ($response->json('retry_after') ?? 5)));
 
             return;

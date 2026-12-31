@@ -86,6 +86,8 @@ const props = defineProps<{
     viewer: {
         signedIn: boolean;
         inOtherCompany: boolean;
+        removed: boolean;
+        applyAgainAt: string | null;
         pendingApplication: number | null;
         pendingAnswers: ApplicationAnswer[];
     };
@@ -290,6 +292,16 @@ function leaveCompany() {
                     >
                         You're in another company.
                     </p>
+                    <p
+                        v-else-if="
+                            viewer.removed && company.recruitment === 'open'
+                        "
+                        class="text-sm text-muted-foreground"
+                        data-test="removed"
+                    >
+                        You were removed from this company. Its owner or a
+                        manager can let you back in.
+                    </p>
                     <Form
                         v-else-if="company.recruitment === 'open'"
                         v-bind="join.form(company.slug)"
@@ -345,7 +357,16 @@ function leaveCompany() {
             "
             title="Apply to join"
         >
+            <p
+                v-if="viewer.applyAgainAt"
+                class="text-sm text-muted-foreground"
+                data-test="apply-again"
+            >
+                Your last application was withdrawn or declined. You can apply
+                again from {{ formatDate(viewer.applyAgainAt) }}.
+            </p>
             <Form
+                v-else
                 v-bind="apply.form(company.slug)"
                 class="flex flex-col gap-3"
                 v-slot="{ errors, processing }"

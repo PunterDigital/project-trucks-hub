@@ -56,17 +56,17 @@ class DiscordWebhook
 
         $fields = [
             ['name' => __('Distance'), 'value' => number_format(round((float) $job->distance_km)).' km', 'inline' => true],
-            ['name' => __('Cargo'), 'value' => self::field($job->cargo_name ?: '?'), 'inline' => true],
+            ['name' => __('Cargo'), 'value' => self::field(self::plain($job->cargo_name ?: '?')), 'inline' => true],
         ];
         if ($job->truckName() !== null) {
-            $fields[] = ['name' => __('Truck'), 'value' => self::field((string) $job->truckName()), 'inline' => true];
+            $fields[] = ['name' => __('Truck'), 'value' => self::field(self::plain((string) $job->truckName())), 'inline' => true];
         }
 
         self::post($company, [
-            'title' => self::field(($job->source_city ?: '?').' → '.($job->dest_city ?: '?'), 256),
+            'title' => self::field(self::plain($job->source_city ?: '?').' → '.self::plain($job->dest_city ?: '?'), 256),
             'url' => route('jobs.show', $job),
             'description' => self::field(__(':name delivered :status.', [
-                'name' => $job->user->name,
+                'name' => self::plain($job->user->name),
                 'status' => $job->status === DeliveryStatus::Late ? __('late') : __('on time'),
             ]), 4096),
             'fields' => $fields,
@@ -83,7 +83,7 @@ class DiscordWebhook
         }
 
         self::post($company, [
-            'title' => self::field(__(':name joined :company', ['name' => $member->name, 'company' => $company->name]), 256),
+            'title' => self::field(__(':name joined :company', ['name' => self::plain($member->name), 'company' => self::plain($company->name)]), 256),
             'url' => $member->profile_private ? route('companies.show', $company) : route('drivers.show', $member),
             'description' => __('Welcome aboard!'),
         ]);
@@ -97,9 +97,9 @@ class DiscordWebhook
         }
 
         self::post($company, [
-            'title' => self::field(__(':name is now :rank', ['name' => $member->name, 'rank' => $rank->name]), 256),
+            'title' => self::field(__(':name is now :rank', ['name' => self::plain($member->name), 'rank' => self::plain($rank->name)]), 256),
             'url' => $member->profile_private ? route('companies.show', $company) : route('drivers.show', $member),
-            'description' => self::field(__('Promoted at :company. Congratulations!', ['company' => $company->name]), 4096),
+            'description' => self::field(__('Promoted at :company. Congratulations!', ['company' => self::plain($company->name)]), 4096),
         ]);
     }
 
@@ -112,9 +112,9 @@ class DiscordWebhook
         }
 
         self::post($company, [
-            'title' => self::field(__('New event: :title', ['title' => $event->title]), 256),
+            'title' => self::field(__('New event: :title', ['title' => self::plain($event->title)]), 256),
             'url' => route('events.show', $event),
-            'description' => self::field($event->start_city.' → '.$event->dest_city, 4096),
+            'description' => self::field(self::plain((string) $event->start_city).' → '.self::plain((string) $event->dest_city), 4096),
             'fields' => [
                 // Discord shows <t:…> in each reader's own time zone.
                 ['name' => __('Starts'), 'value' => '<t:'.$event->starts_at->getTimestamp().':F>', 'inline' => true],
@@ -123,7 +123,10 @@ class DiscordWebhook
         ]);
     }
 
-    /** Company news (#5224): only when the author ticks "Also post to Discord". */
+    /**
+     * Company news (#5224): only when the author ticks "Also post to Discord". The one post that
+     * keeps its Markdown: only the company's own owner and managers write it.
+     */
     public static function newsPosted(CompanyPost $post): void
     {
         $post->loadMissing('company');
@@ -154,7 +157,7 @@ class DiscordWebhook
             $response = Http::timeout(10)->acceptJson()->post($company->discord_webhook.'?wait=true', self::payload([
                 'title' => __('ProjectTrucks Hub is connected'),
                 'url' => route('companies.show', $company),
-                'description' => self::field(__('Jobs, new members and events from :company will show up here.', ['company' => $company->name]), 4096),
+                'description' => self::field(__('Jobs, new members and events from :company will show up here.', ['company' => self::plain($company->name)]), 4096),
             ]));
         } catch (ConnectionException) {
             return __('Couldn’t reach Discord. Try again in a minute.');
@@ -208,6 +211,19 @@ class DiscordWebhook
     private static function post(Company $company, array $embed): void
     {
         PostToDiscord::dispatch($company->id, self::payload($embed))->afterCommit();
+    }
+
+    /**
+     * Text a user typed, as Discord should show it: letter for letter (#7435). Formatting
+     * characters are escaped, line breaks become spaces, and a zero-width space inside "://"
+     * keeps a web address from becoming a link. Use it on every such value, before `field()`.
+     */
+    public static function plain(string $value): string
+    {
+        $oneLine = (string) preg_replace('/[\x{0000}-\x{001F}\x{007F}\x{0085}\x{2028}\x{2029}]+/u', ' ', mb_scrub($value));
+        $escaped = (string) preg_replace('/[\\\\\[\]()*_~`>|#<]/', '\\\\$0', $oneLine);
+
+        return str_replace('://', ":\u{200B}//", $escaped);
     }
 
     /** Discord's limits: 1,024 characters for a field value unless said otherwise. */
