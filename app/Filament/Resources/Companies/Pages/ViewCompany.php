@@ -36,7 +36,7 @@ class ViewCompany extends ViewRecord
                 model: Company::class,
                 label: 'Remove member',
                 heading: 'Remove a member?',
-                description: 'They leave the company at once. Their jobs stay on their profile. The owner can’t be removed here.',
+                description: 'They leave the company at once and can’t rejoin until its owner or a manager lets them. Their jobs stay on their profile. The owner can’t be removed here.',
                 done: 'Member removed',
                 color: 'warning',
                 extraFields: [

@@ -10,6 +10,7 @@ use App\Models\Delivery;
 use App\Models\Report;
 use App\Models\User;
 use App\Notifications\HubNotice;
+use App\Support\CompanyRoster;
 use App\Support\ImageStore;
 use App\Sync\JobChecks;
 use Illuminate\Support\Facades\DB;
@@ -202,7 +203,7 @@ class Moderation
         $member->loadMissing('user', 'company');
 
         DB::transaction(function () use ($member, $reason, $staff) {
-            $member->delete();
+            CompanyRoster::remove($member, $staff);
             Audit::record('company.member_removed', $member->company, [
                 'member' => $member->user->name,
                 'role' => $member->role->value,

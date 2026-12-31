@@ -458,7 +458,7 @@ class ModerationTest extends TestCase
 
         $rows = fn () => array_map(
             fn (string $table) => DB::table($table)->orderBy('id')->get()->toJson(),
-            ['users', 'deliveries', 'companies', 'company_members', 'reports', 'notifications'],
+            ['users', 'deliveries', 'companies', 'company_members', 'company_removals', 'reports', 'notifications'],
         );
         $before = $rows();
         AdminAuditLog::creating(fn () => throw new LogicException('The log is down'));

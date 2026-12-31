@@ -68,6 +68,9 @@ without a full build.
   rules in `CompanyMembershipController`. Every way in (open join, accepted application,
   invite link) goes through `App\Support\CompanyRoster::add()` (withdraws other applications,
   "Team player") and `announceJoin()` (owner's bell + Discord), so they can't drift.
+- Join, leave, apply and withdraw share the `company-membership` limit (10 an hour per driver,
+  #7450), and a withdrawn or declined application blocks a new one to that company for
+  `CompanyApplication::REAPPLY_DAYS` (7). An E2E spec that joins a lot needs its own driver.
 - Live status: one row per driver, fresh for `LiveStatus::FRESH_SECONDS` (120 s).
 - Device linking: `DeviceAuthorization` (RFC 8628 style), device code stored as sha256, user
   code 8 chars without vowels. Tokens are Sanctum PATs with ability `sync`; the website lists
@@ -633,14 +636,17 @@ without a full build.
   disabled webhook back on), remove. Edit page section `#discord`.
 - `App\Support\DiscordWebhook` builds the embeds; `App\Jobs\PostToDiscord` (queued, 4 tries,
   back-off 30 s / 2 min / 10 min) posts them and reads the webhook when it runs. 401/403/404 =
-  deleted webhook, switched off at once; 429 waits `retry_after`; a final failure switches it
-  off. Switching off rings the bell for owner + managers (`NoticeType::DiscordWebhookDisabled`).
+  deleted webhook, switched off at once; 429 waits `retry_after`, and on the last try the post
+  is dropped with the webhook left on (#7450); any other final failure switches it off. Switching off rings the bell for owner + managers (`NoticeType::DiscordWebhookDisabled`).
   The stored error is our own wording: HTTP client exceptions name the full URL.
 - Posted: a **new** synced job that counts (delivered/late, not flagged/hidden, driver not
   suspended) and finished in the last 24 h, at most `JOBS_PER_BATCH` (3) per sync, so a first
   sync's backlog doesn't flood the channel; joining (open join or accepted application); a new
   event (`<t:…:F>` so Discord shows the reader's time). `allowed_mentions` is empty: names never
   ping anyone. Needs the queue worker (#4762); without it posts wait in `jobs`.
+- Every value a user typed goes through `DiscordWebhook::plain()` before `field()` (#7435): it
+  escapes Discord's Markdown and stops web addresses from becoming links. Only news posts keep
+  their Markdown (owners and managers write them). A new embed must do the same.
 - The privacy page says members' jobs go to the company's Discord even from a private profile.
 - E2E (`discord.spec.ts`): Dina Discord saves, sees "…wxyz", removes. The test button isn't
   clicked (it would call Discord); PHPUnit covers it with `Http::fake`.
@@ -766,6 +772,12 @@ that logs in uses its own seeded account (a sixth `erin` login broke `sync.spec`
   can't both take a single-use link's last use; if the join then fails (they joined
   elsewhere meanwhile) `release()` gives it back. A member of the company opening its link
   uses nothing. Only live links are listed (`scopeUsable`).
+- Leaving, being removed, dropping to driver or deleting the account revokes the live links
+  that person made (`CompanyRoster::revokeInvitesOf`). Every removal (company or staff) goes
+  through `CompanyRoster::remove()`, which also writes a `company_removals` row (#7475): open
+  joining and invite links refuse that driver until a manager accepts their application or
+  clicks "Let back in" (edit page `#removals`). Leaving by yourself writes no row. A new way
+  into a company must check `CompanyRoster::wasRemoved()`.
 - E2E (`invites.spec.ts`): Ivy Invite owns Invite Only Freight (closed); Ian Invitee joins
   with a single-use link, Gwen Guest signs in from the invite page. Revoke uses `confirm()`:
   `page.once('dialog', d => d.accept())`.
