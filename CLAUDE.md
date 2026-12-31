@@ -723,6 +723,10 @@ the page → poll → POST jobs / PUT status). Every spec fails on a console err
 Specs share one database and run in file order: assert on named rows, not counts.
 Fortify allows **5 logins a minute per email**: CI runs the whole suite in ~35 s, so a new spec
 that logs in uses its own seeded account (a sixth `erin` login broke `sync.spec` in CI, #4687).
+CI runs the suite in 2 parts on 2 machines (`E2E part n`, Playwright's `--shard`, #8348). The required
+check `E2E` is green only when both are. Files go to the parts in order, by `PWTEST_SHARD_WEIGHTS`
+in `ci.yml`: change the weights when one part takes much longer. Every part has its own servers and
+database, so a spec can't count on what an earlier file did. One part here: `npm run test:e2e -- --shard=1/2`.
 
 ## Auto-refresh (#4723)
 
