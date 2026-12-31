@@ -141,9 +141,10 @@ jobs:
 
       - name: E2E (Playwright)
         env:
+          SHARD: ${{ matrix.part }}/${{ strategy.job-total }}
           # Shares of the tests per part, so that the parts take about as long as each other.
           PWTEST_SHARD_WEIGHTS: '35:45'
-        run: npm run test:e2e -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+        run: npm run test:e2e -- --shard="$SHARD"
 
       - name: Upload Playwright report
         if: failure()
