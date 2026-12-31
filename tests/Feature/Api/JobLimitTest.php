@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Api;
 
+use App\Achievements\TopTenWeeks;
 use App\Models\Delivery;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -106,6 +108,18 @@ class JobLimitTest extends TestCase
         $this->sync(['a', 'b', 'c'])->assertUnprocessable();
         $this->assertSame(0, $this->user->deliveries()->count());
         $this->sync(['a', 'b'])->assertOk();
+    }
+
+    public function test_a_refused_batch_does_not_stop_later_jobs_from_refreshing_a_past_week(): void
+    {
+        $this->travelTo('2026-11-18 12:00:00'); // JobSyncTest::job() is from the week before.
+        config(['sync.max_jobs' => 1]);
+        $this->sync(['a', 'b'])->assertUnprocessable();
+
+        $key = 'progress.top-ten.v1.'.TopTenWeeks::weekOf('2026-11-14');
+        Cache::put($key, ['stale' => 1.0], 60);
+        Delivery::factory()->create(['completed_at' => '2026-11-14 14:00:00']);
+        $this->assertNull(Cache::get($key));
     }
 
     public function test_each_account_has_its_own_limit_and_zero_switches_a_limit_off(): void

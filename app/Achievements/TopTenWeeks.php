@@ -134,6 +134,10 @@ final class TopTenWeeks
                     Cache::forget(self::KEY.$week);
                 }
             });
+            // A batch refused half way (#7454) changed nothing: don't wait for its commit.
+            DB::afterRollBack(function () {
+                self::$pending = [];
+            });
         }
     }
 
