@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
+use App\Support\AccountAccess;
 use App\Support\PasswordConfirmation;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -69,6 +71,17 @@ class SecurityController extends Controller
         }
 
         $user->setChosenPassword((string) $request->string('password'));
+
+        if ($request->boolean('unlink_apps')) {
+            AccountAccess::unlinkApps($user);
+        }
+
+        // Other browsers are signed out by the new password (#7433). This one's "remember me"
+        // cookie holds the old one, so it gets a new cookie.
+        $guard = Auth::guard('web');
+        if ($request->hasCookie($guard->getRecallerName())) {
+            $guard->login($user, remember: true);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $hadPassword ? __('Password updated.') : __('Password set.')]);
 

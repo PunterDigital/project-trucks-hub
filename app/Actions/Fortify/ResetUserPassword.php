@@ -4,6 +4,7 @@ namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
 use App\Models\User;
+use App\Support\AccountAccess;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
 
@@ -23,5 +24,6 @@ class ResetUserPassword implements ResetsUserPasswords
         ])->validate();
 
         $user->setChosenPassword($input['password']);
+        AccountAccess::afterReset($user);
     }
 }

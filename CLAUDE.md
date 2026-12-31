@@ -107,6 +107,17 @@ without a full build.
   need a recent confirmation (`App\Support\PasswordConfirmation`) instead (#4672). Factory
   users have a password; E2E's `steve@example.com` is Steam-only (hash "password" only so
   E2E can log in).
+- New password (#7433): `App\Http\Middleware\AuthenticateSession` (web group) signs every other browser
+  out. A reset (`App\Support\AccountAccess::afterReset`) also deletes linked apps, approved link
+  codes and passkeys, and Steam + 2FA while the email was never confirmed. A change in Settings
+  keeps passkeys, and apps unless "Also unlink all ProjectTrucks apps" is ticked. Steam can't be
+  linked before the email is confirmed.
+- Sign-in changes (#7430): linking and unlinking Steam need a recent confirmation
+  (`PasswordConfirmation`, checked again in the callback), and a linked Steam account is never
+  replaced. The confirm page comes back to Connections, never straight to Steam (an Inertia form
+  can't follow a redirect to another site). A new email needs `current_password`, or a recent
+  confirmation without a password. `SecurityNotice` tells the driver (Steam) or the old, confirmed
+  address (email); it has no off switch, unlike `HubNotice`.
 - `config/sanctum.php` `stateful` is empty on purpose: the API is bearer-token only.
 - Privacy (#4641): `/privacy` + `/terms` (`LegalController`, bump `UPDATED` when the wording
   changes; contact = `HUB_CONTACT_EMAIL`, else the GitHub repo). Keep `legal/Privacy.vue` in step
@@ -677,6 +688,10 @@ without a full build.
   value with `?:` because an empty `X=` line is `''`, not null (an empty DSN string must mean off).
 - `send_default_pii` is hard-coded false; `AppServiceProvider` puts only the user id on the
   scope (`Authenticated` listener). `SentryTest` checks both. The privacy page says so.
+- `App\Support\SentryScrubber` (#7439, copied from AniTrack) takes bodies, query strings, cookies,
+  function arguments, SQL values, every header off its short list, and the tokens in reset, invite
+  and Discord webhook addresses out of each event. A new address that works for anyone who has it
+  goes in `mask()`. `SentryScrubberTest` runs the real SDK with a transport that keeps the events.
 - Production DSN: Forge `.env` (Shay's step on #4653); `php artisan sentry:test` on the server
   sends a test event.
 

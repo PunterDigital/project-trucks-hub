@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateSession;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RecordApiUsage;
@@ -43,6 +44,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->web(append: [
+            // A new password signs every other browser out (#7433).
+            AuthenticateSession::class,
             // Card 6362: before anything reads the account forms' fields.
             RefuseListInput::class,
             // Card 5532: per-IP limits on sign-up and "forgot password".

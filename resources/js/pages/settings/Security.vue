@@ -101,6 +101,25 @@ defineOptions({
                 <InputError :message="errors.password_confirmation" />
             </div>
 
+            <label class="flex items-start gap-3 rounded-lg border p-3">
+                <input
+                    type="checkbox"
+                    name="unlink_apps"
+                    value="1"
+                    class="mt-1"
+                    data-test="unlink-apps"
+                />
+                <span>
+                    <span class="block text-sm font-medium"
+                        >Also unlink all ProjectTrucks apps</span
+                    >
+                    <span class="block text-xs text-muted-foreground">
+                        A new password signs you out in every other browser.
+                        Linked apps keep syncing unless you tick this.
+                    </span>
+                </span>
+            </label>
+
             <div class="flex items-center gap-4">
                 <Button
                     :disabled="processing"
