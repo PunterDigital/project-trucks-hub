@@ -132,6 +132,8 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
         static::deleting(function (User $user) {
             $user->tokens()->delete();
             $user->notifications()->delete();
+            // Before `created_by` is nulled: a deleted account's company links stop working (#7475).
+            CompanyInvite::query()->usable()->where('created_by', $user->id)->update(['revoked_at' => now()]);
             ImageStore::delete($user->avatar_path);
             // Their jobs go by cascade, with no model events: "Top ten" weeks they were in (#5732).
             TopTenWeeks::forgetUser($user);

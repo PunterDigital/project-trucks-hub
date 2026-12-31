@@ -83,7 +83,7 @@ class CompanyInviteController extends Controller
             ],
             'problem' => $invite === null
                 ? __('This invite link doesn’t exist. Ask the company for a new one.')
-                : $invite->problem(),
+                : $invite->problem() ?? ($viewer !== null && CompanyRoster::wasRemoved($invite->company, $viewer) ? CompanyRoster::removedMessage() : null),
             'viewer' => [
                 'signedIn' => $viewer !== null,
                 'memberHere' => $company !== null && $viewerCompany?->is($company) === true,
@@ -114,7 +114,7 @@ class CompanyInviteController extends Controller
             return $this->fail($token, __('Leave your current company first.'));
         }
 
-        $problem = $invite->problem();
+        $problem = $invite->problem() ?? (CompanyRoster::wasRemoved($company, $user) ? CompanyRoster::removedMessage() : null);
         if ($problem !== null) {
             return $this->fail($token, $problem);
         }

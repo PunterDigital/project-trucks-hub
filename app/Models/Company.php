@@ -151,6 +151,12 @@ class Company extends Model
         return $this->hasMany(CompanyInvite::class);
     }
 
+    /** @return HasMany<CompanyRemoval, $this> */
+    public function removals(): HasMany
+    {
+        return $this->hasMany(CompanyRemoval::class);
+    }
+
     /** @return HasMany<CompanyApplication, $this> */
     public function pendingApplications(): HasMany
     {
