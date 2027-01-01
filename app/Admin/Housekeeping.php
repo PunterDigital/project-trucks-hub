@@ -5,6 +5,7 @@ namespace App\Admin;
 use App\Models\AdminAuditLog;
 use App\Models\DeviceAuthorization;
 use App\Models\LiveStatus;
+use App\Models\SecurityEvent;
 use App\Support\LinkPreview;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,14 @@ final class Housekeeping
         return AdminAuditLog::query()
             ->where('created_at', '<', now()->subYearsNoOverflow(self::STAFF_LOG_KEEP_YEARS))
             ->delete();
+    }
+
+    /** Sign-in and account records are kept this long (#7448). The privacy page says so. */
+    public const SECURITY_EVENT_KEEP_DAYS = 90;
+
+    public static function pruneSecurityEvents(): int
+    {
+        return SecurityEvent::query()->where('created_at', '<', now()->subDays(self::SECURITY_EVENT_KEEP_DAYS))->delete();
     }
 
     /** A linked app that hasn't connected for this long is unlinked (#7456). Linked apps says so. */

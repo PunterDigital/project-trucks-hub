@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Enums\SecurityEventType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
 use App\Support\AccountAccess;
 use App\Support\PasswordConfirmation;
+use App\Support\SecurityLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
@@ -71,8 +73,12 @@ class SecurityController extends Controller
         }
 
         $user->setChosenPassword((string) $request->string('password'));
+        SecurityLog::tell($hadPassword ? SecurityEventType::PasswordChanged : SecurityEventType::PasswordSet, $user);
 
         if ($request->boolean('unlink_apps')) {
+            if ($user->tokens()->exists()) {
+                SecurityLog::record(SecurityEventType::AppUnlinked, $user);
+            }
             AccountAccess::unlinkApps($user);
         }
 
@@ -80,7 +86,7 @@ class SecurityController extends Controller
         // cookie holds the old one, so it gets a new cookie.
         $guard = Auth::guard('web');
         if ($request->hasCookie($guard->getRecallerName())) {
-            $guard->login($user, remember: true);
+            SecurityLog::withoutSignIn(fn () => $guard->login($user, remember: true));
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $hadPassword ? __('Password updated.') : __('Password set.')]);

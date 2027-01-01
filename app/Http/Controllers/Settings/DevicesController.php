@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Admin\Housekeeping;
+use App\Enums\SecurityEventType;
 use App\Http\Controllers\Controller;
+use App\Support\SecurityLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,7 +33,9 @@ class DevicesController extends Controller
 
     public function destroy(Request $request, int $token): RedirectResponse
     {
-        $request->user()->tokens()->whereKey($token)->delete();
+        if ($request->user()->tokens()->whereKey($token)->delete() > 0) {
+            SecurityLog::record(SecurityEventType::AppUnlinked, $request->user());
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('App unlinked. It can no longer sync.')]);
 

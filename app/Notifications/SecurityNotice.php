@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\SecurityEventType;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -60,6 +61,30 @@ class SecurityNotice extends Notification implements ShouldQueue
             route('privacy'),
             __('The email address of your account was changed'),
             __('Open the privacy page'),
+        );
+    }
+
+    /** The notice for a password or two-factor change (#7448), or null when it has none. */
+    public static function about(SecurityEventType $type): ?self
+    {
+        $text = match ($type) {
+            SecurityEventType::PasswordChanged => [__('The password of your account was changed.'), __('Your password was changed')],
+            SecurityEventType::PasswordSet => [__('A password was set for your account and can now sign in to it.'), __('A password was set for your account')],
+            SecurityEventType::PasswordReset => [__('The password of your account was reset with a link sent to your email address. Passkeys and linked apps were removed.'), __('Your password was reset')],
+            SecurityEventType::TwoFactorEnabled => [__('Two-factor authentication was turned on for your account.'), __('Two-factor authentication was turned on')],
+            SecurityEventType::TwoFactorChanged => [__('The authenticator app of your account was replaced.'), __('Your authenticator app was replaced')],
+            SecurityEventType::TwoFactorDisabled => [__('Two-factor authentication was turned off for your account.'), __('Two-factor authentication was turned off')],
+            SecurityEventType::RecoveryCodesRenewed => [__('New two-factor recovery codes were made for your account. The old ones no longer work.'), __('New two-factor recovery codes were made')],
+            default => null,
+        };
+
+        return $text === null ? null : new self(
+            $type->value,
+            $text[0],
+            __('If this wasn’t you, set a new password with “Forgot password” on the sign-in page, then check Settings → Security.'),
+            route('security.edit'),
+            $text[1],
+            __('Open your security settings'),
         );
     }
 

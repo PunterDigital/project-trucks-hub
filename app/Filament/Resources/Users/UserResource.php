@@ -59,7 +59,7 @@ class UserResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('name')
-                    ->description(fn (User $record): string => $record->email)
+                    // Search finds an email address, but only the driver's own page shows it (#7448).
                     ->searchable(['name', 'email', 'username', 'steam_id'])
                     ->sortable(),
                 TextColumn::make('username')

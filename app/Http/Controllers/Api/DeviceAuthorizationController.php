@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Admin\Housekeeping;
+use App\Enums\SecurityEventType;
 use App\Http\Controllers\Controller;
 use App\Models\DeviceAuthorization;
 use App\Notifications\HubNotice;
+use App\Support\SecurityLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -98,6 +100,7 @@ class DeviceAuthorizationController extends Controller
 
             $token = $user->createToken($auth->client_name, ['sync']);
             $auth->delete();
+            SecurityLog::record(SecurityEventType::AppLinked, $user);
             // Security notice (#4643): the bell at once, the email (if on) after the commit.
             $user->notify(HubNotice::appLinked($auth->client_name)->afterCommit());
 
