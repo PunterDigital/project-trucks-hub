@@ -1,7 +1,10 @@
 import { expect, test as base } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-/** Every test fails on a console error or an uncaught page error. */
+/**
+ * Every test fails on a console error, an uncaught page error, or a script that the script
+ * policy would refuse (#7437): the browser only tells the page about those, not the console.
+ */
 export const test = base.extend<{ consoleErrors: string[] }>({
     consoleErrors: [
         async ({ page }, use) => {
@@ -12,6 +15,13 @@ export const test = base.extend<{ consoleErrors: string[] }>({
                 }
             });
             page.on('pageerror', (err) => errors.push(err.message));
+            await page.addInitScript(() => {
+                document.addEventListener('securitypolicyviolation', (e) => {
+                    console.error(
+                        `Script policy: ${e.effectiveDirective} ${e.blockedURI} at ${e.sourceFile}:${e.lineNumber} ${e.sample}`,
+                    );
+                });
+            });
             await use(errors);
             expect(errors, 'console errors').toEqual([]);
         },
