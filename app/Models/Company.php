@@ -103,6 +103,12 @@ class Company extends Model
         return $this->hasMany(CompanyMember::class);
     }
 
+    /** False once its owner's account is gone (#7443): staff can then choose a new one. */
+    public function hasOwner(): bool
+    {
+        return $this->members()->where('role', CompanyRole::Owner)->exists();
+    }
+
     /** @return HasMany<CompanyApplication, $this> */
     public function applications(): HasMany
     {

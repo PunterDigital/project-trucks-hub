@@ -144,6 +144,17 @@ class HubNotice extends Notification implements ShouldQueue
         );
     }
 
+    /** Staff chose a new owner for a company without one (#7443). */
+    public static function ownershipGiven(Company $company): self
+    {
+        return new self(
+            NoticeType::OwnershipHandedOver,
+            __('The Hub’s staff made you the owner of :company.', ['company' => $company->name]),
+            route('companies.show', $company),
+            __('You now own :company', ['company' => $company->name]),
+        );
+    }
+
     public static function appLinked(string $clientName): self
     {
         return new self(

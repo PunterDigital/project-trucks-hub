@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form } from '@inertiajs/vue3';
+import { Form, Link } from '@inertiajs/vue3';
 import { useTemplateRef } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import Heading from '@/components/Heading.vue';
@@ -17,8 +17,18 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { show as companyPage } from '@/routes/companies';
 
-withDefaults(defineProps<{ hasPassword?: boolean }>(), { hasPassword: true });
+/** The company this driver owns, and how many others are in it (#7443). */
+type OwnedCompany = { name: string; slug: string; others: number };
+
+withDefaults(
+    defineProps<{
+        hasPassword?: boolean;
+        ownedCompany?: OwnedCompany | null;
+    }>(),
+    { hasPassword: true, ownedCompany: null },
+);
 
 const passwordInput = useTemplateRef('passwordInput');
 </script>
@@ -30,7 +40,20 @@ const passwordInput = useTemplateRef('passwordInput');
             title="Delete account"
             description="Delete your account and all of its resources"
         />
+        <p
+            v-if="ownedCompany && ownedCompany.others > 0"
+            class="rounded-lg border p-4 text-sm"
+            data-test="hand-over-first"
+        >
+            You own
+            <Link :href="companyPage(ownedCompany.slug)" class="underline">{{
+                ownedCompany.name
+            }}</Link
+            >, and other drivers are in it. Make one of them the owner, or
+            delete the company, before you delete your account.
+        </p>
         <div
+            v-else
             class="space-y-4 rounded-lg border border-red-100 bg-red-50 p-4 dark:border-red-200/10 dark:bg-red-700/10"
         >
             <div class="relative space-y-0.5 text-red-600 dark:text-red-100">
@@ -65,6 +88,14 @@ const passwordInput = useTemplateRef('passwordInput');
                                 Once your account is deleted, all of its
                                 resources and data will also be permanently
                                 deleted.
+                                <strong
+                                    v-if="ownedCompany"
+                                    class="text-foreground"
+                                    data-test="company-goes-too"
+                                    >Your company {{ ownedCompany.name }} is
+                                    deleted too: you are its only
+                                    member.</strong
+                                >
                                 <template v-if="hasPassword">
                                     Please enter your password to confirm you
                                     would like to permanently delete your

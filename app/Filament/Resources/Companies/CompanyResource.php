@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Companies;
 
+use App\Enums\CompanyRole;
 use App\Enums\Recruitment;
 use App\Filament\Resources\Companies\Pages\ListCompanies;
 use App\Filament\Resources\Companies\Pages\ViewCompany;
@@ -16,6 +17,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -86,6 +88,12 @@ class CompanyResource extends Resource
                     ->options(collect(Recruitment::cases())->mapWithKeys(
                         fn (Recruitment $r): array => [$r->value => ucfirst($r->value)],
                     )->all()),
+                Filter::make('noOwner')
+                    ->label('Without an owner')
+                    ->query(fn (Builder $query): Builder => $query->whereDoesntHave(
+                        'members',
+                        fn (Builder $member): Builder => $member->where('role', CompanyRole::Owner->value),
+                    )),
             ])
             ->recordActions([
                 ViewAction::make(),

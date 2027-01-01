@@ -26,6 +26,10 @@ defineOptions({
     },
 });
 
+defineProps<{
+    ownedCompany?: { name: string; slug: string; others: number } | null;
+}>();
+
 const page = usePage();
 // Settings pages are behind auth.
 const user = computed(() => page.props.auth.user!);
@@ -213,5 +217,8 @@ const emailChanged = computed(
         </Form>
     </div>
 
-    <DeleteUser :has-password="page.props.hasPassword !== false" />
+    <DeleteUser
+        :has-password="page.props.hasPassword !== false"
+        :owned-company="ownedCompany"
+    />
 </template>

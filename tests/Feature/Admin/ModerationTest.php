@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Admin\Moderation;
 use App\Admin\ModerationRefused;
 use App\Enums\CompanyRole;
+use App\Filament\Resources\Companies\Pages\ListCompanies;
 use App\Filament\Resources\Companies\Pages\ViewCompany;
 use App\Filament\Resources\Deliveries\Pages\ViewDelivery;
 use App\Filament\Resources\Reports\Pages\ListReports;
@@ -13,6 +14,7 @@ use App\Filament\Resources\Reports\ReportResource;
 use App\Filament\Resources\Users\Pages\ViewUser;
 use App\Models\AdminAuditLog;
 use App\Models\Company;
+use App\Models\CompanyInvite;
 use App\Models\Delivery;
 use App\Models\LiveStatus;
 use App\Models\Report;
@@ -410,6 +412,57 @@ class ModerationTest extends TestCase
         $ownerMember = $company->members()->where('user_id', $owner->id)->firstOrFail();
         $this->expectException(ModerationRefused::class);
         Moderation::removeMember($ownerMember, 'No', $staff);
+    }
+
+    public function test_suspending_revokes_the_drivers_invite_links(): void
+    {
+        $company = Company::factory()->create();
+        [$manager, $owner] = User::factory()->count(2)->create()->all();
+        $company->members()->create(['user_id' => $owner->id, 'role' => CompanyRole::Owner]);
+        $company->members()->create(['user_id' => $manager->id, 'role' => CompanyRole::Manager]);
+        [$mine] = CompanyInvite::issue($company, $manager, 7, 5);
+        [$theirs] = CompanyInvite::issue($company, $owner, 7, 5);
+
+        Moderation::suspend($manager, 'Spam', $this->staff());
+
+        $this->assertNotNull($mine->refresh()->revoked_at);
+        $this->assertNull($theirs->refresh()->revoked_at);
+        $this->assertSame(1, AdminAuditLog::query()->where('action', 'user.suspended')->sole()->after['invite_links_revoked'] ?? null);
+    }
+
+    public function test_staff_choose_an_owner_for_a_company_without_one(): void
+    {
+        $staff = $this->staff();
+        $company = Company::factory()->create();
+        $manager = $company->members()->create(['user_id' => User::factory()->create()->id, 'role' => CompanyRole::Manager]);
+        $driver = $company->members()->create(['user_id' => User::factory()->create()->id, 'role' => CompanyRole::Driver]);
+
+        $this->actingAs($staff);
+        Livewire::test(ListCompanies::class)->filterTable('noOwner')->assertCanSeeTableRecords([$company]);
+        Livewire::test(ViewCompany::class, ['record' => $company->getKey()])
+            ->callAction('setOwner', data: ['owner' => $driver->id, 'reason' => 'The owner left the Hub'])
+            ->assertNotified('New owner set')
+            ->assertActionHidden('setOwner');
+
+        $this->assertSame(CompanyRole::Owner, $driver->refresh()->role);
+        $this->assertSame(CompanyRole::Manager, $manager->refresh()->role);
+        $log = AdminAuditLog::query()->where('action', 'company.owner_set')->sole();
+        $this->assertSame($driver->user_id, $log->after['owner_id'] ?? null);
+        $this->assertSame(1, $driver->user->notifications()->count());
+        Livewire::test(ListCompanies::class)->filterTable('noOwner')->assertCanNotSeeTableRecords([$company]);
+
+        $this->expectException(ModerationRefused::class);
+        Moderation::setOwner($manager, 'Two owners', $staff);
+    }
+
+    public function test_a_suspended_driver_cant_become_the_owner(): void
+    {
+        $driver = User::factory()->create();
+        $driver->forceFill(['suspended_at' => now()])->save();
+        $member = Company::factory()->create()->members()->create(['user_id' => $driver->id, 'role' => CompanyRole::Driver]);
+
+        $this->expectException(ModerationRefused::class);
+        Moderation::setOwner($member, 'No', $this->staff());
     }
 
     // --- The audit log (#7424) -------------------------------------------------------------

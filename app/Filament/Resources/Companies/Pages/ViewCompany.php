@@ -60,6 +60,36 @@ class ViewCompany extends ViewRecord
                 },
             )->icon(Heroicon::OutlinedUserMinus)
                 ->visible(fn (Company $record): bool => $record->members()->where('role', '!=', CompanyRole::Owner->value)->exists()),
+            ModerationAction::make(
+                name: 'setOwner',
+                model: Company::class,
+                label: 'Choose a new owner',
+                heading: 'Choose a new owner?',
+                description: 'This company has no owner any more. The member you choose can then run it: edit it, change roles and delete it. They get a notice.',
+                done: 'New owner set',
+                color: 'warning',
+                extraFields: [
+                    Select::make('owner')
+                        ->label('New owner')
+                        ->required()
+                        ->options(fn (Company $record): array => $record->members()
+                            ->with('user')
+                            ->whereHas('user', fn ($user) => $user->whereNull('suspended_at'))
+                            ->orderBy('id')
+                            ->get()
+                            ->mapWithKeys(fn (CompanyMember $m): array => [$m->id => $m->user->name.' ('.$m->role->value.')'])
+                            ->all()),
+                ],
+                runWithData: function (Company $record, array $data, string $reason, ?User $staff): void {
+                    $member = $record->members()->whereKey((int) $data['owner'])->first();
+                    if ($member === null) {
+                        throw new ModerationRefused('That driver is no longer in this company.');
+                    }
+                    Moderation::setOwner($member, $reason, $staff);
+                    $record->load('members.user');
+                },
+            )->icon(Heroicon::OutlinedKey)
+                ->visible(fn (Company $record): bool => ! $record->hasOwner() && $record->members()->exists()),
         ];
     }
 }

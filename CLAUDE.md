@@ -827,6 +827,9 @@ database, so a spec can't count on what an earlier file did. One part here: `npm
   `page.once('dialog', d => d.accept())`.
 
 ## Application questions (#5222)
+- An owner can't delete their account while others are in the company; a company with nobody else in
+  it is deleted with the account (#7443, `ProfileController::destroy`). Companies that lost their
+  owner before that: admin → Companies, filter "Without an owner", action "Choose a new owner".
 
 - `companies.application_questions` (JSON list, null = none) and
   `company_applications.answers` (JSON snapshot). `App\Support\ApplicationQuestions`: `for()`
