@@ -118,6 +118,26 @@ class JobSyncTest extends TestCase
         $this->assertNull($delivery->earned_xp);
     }
 
+    /** Nothing is paid for a cancelled job, and the totals leave it out (#8911). */
+    public function test_a_cancelled_job_shows_no_income(): void
+    {
+        [$user, $token] = $this->driver();
+
+        $this->withToken($token)->postJson(route('api.jobs.store'), ['jobs' => [
+            self::job(['status' => 'CANCELLED', 'cancel_penalty' => 1200]),
+        ]])->assertOk();
+
+        $delivery = Delivery::query()->sole();
+        $this->assertSame(12450, $delivery->income);
+        $this->assertNull($delivery->summary()['income']);
+        $this->assertSame(0, Stats::totals($user->deliveries()->getQuery())['income']);
+
+        $this->get(route('jobs.show', $delivery))->assertInertia(fn (Assert $page) => $page
+            ->where('job.income', null)
+            ->where('job.declared_income', 12450)
+            ->where('job.cancel_penalty', 1200));
+    }
+
     public function test_older_apps_without_the_games_figures_keep_working(): void
     {
         [$user, $token] = $this->driver();

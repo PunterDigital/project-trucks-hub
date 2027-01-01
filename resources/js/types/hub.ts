@@ -40,7 +40,8 @@ export type JobSummary = {
     dest_city: string;
     cargo_name: string;
     cargo_mass_kg: number;
-    income: number;
+    // null for a cancelled job (#8911).
+    income: number | null;
     distance_km: number;
     truck: string | null;
     status: JobStatus;
