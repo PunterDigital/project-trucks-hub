@@ -42,6 +42,13 @@ class SystemHealthTest extends TestCase
         return $user;
     }
 
+    /** SQLite counts the rows; MySQL's number is an estimate that can be a day old (#8940). */
+    private function assertRows(int $expected, mixed $rows): void
+    {
+        $this->assertIsInt($rows);
+        $this->assertTrue(DatabaseStats::isMysql() ? $rows >= 0 : $rows === $expected, "Expected {$expected} rows, got {$rows}.");
+    }
+
     private function task(string $command): Event
     {
         return new Event(app(CacheEventMutex::class), $command);
@@ -54,7 +61,7 @@ class SystemHealthTest extends TestCase
         $users = collect(DatabaseStats::tables())->firstWhere('name', 'users');
 
         $this->assertNotNull($users);
-        $this->assertSame(3, $users['rows']);
+        $this->assertRows(3, $users['rows']);
         $this->assertNotNull(collect(DatabaseStats::tables())->firstWhere('name', 'deliveries'));
         $this->assertGreaterThan(0, DatabaseStats::totalBytes());
     }
@@ -64,8 +71,8 @@ class SystemHealthTest extends TestCase
         $info = DatabaseStats::connection();
 
         $this->assertSame(['driver', 'version', 'uptime_seconds', 'connections'], array_keys($info));
-        $this->assertSame('sqlite', $info['driver']);
-        $this->assertMatchesRegularExpression('/^3\.\d+/', (string) $info['version']);
+        $this->assertSame(DB::connection()->getDriverName(), $info['driver']);
+        $this->assertMatchesRegularExpression('/^\d+\.\d+/', (string) $info['version']);
     }
 
     public function test_a_snapshot_is_stored_once_a_day_unless_forced(): void
@@ -75,12 +82,15 @@ class SystemHealthTest extends TestCase
         $this->assertTrue(DatabaseStats::snapshot());
         $this->assertFalse(DatabaseStats::snapshot());
 
-        $this->assertSame(1, DB::table('db_table_snapshots')->where(['date' => '2026-11-18', 'table_name' => 'users'])->value('row_count'));
+        $stored = DB::table('db_table_snapshots')->where(['date' => '2026-11-18', 'table_name' => 'users']);
+        $this->assertRows(1, $stored->value('row_count'));
         $this->assertTrue(DB::table('db_table_snapshots')->where(['date' => '2026-11-18', 'table_name' => DatabaseStats::TOTAL])->exists());
 
         User::factory()->create();
+        $stored->update(['row_count' => 999_999]);
         $this->assertTrue(DatabaseStats::snapshot(force: true));
-        $this->assertSame(2, DB::table('db_table_snapshots')->where(['date' => '2026-11-18', 'table_name' => 'users'])->value('row_count'));
+        $this->assertRows(2, $stored->value('row_count'));
+        $this->assertNotSame(999_999, $stored->value('row_count'));
 
         $this->artisan('hub:db-snapshot')->expectsOutputToContain('already has a snapshot')->assertSuccessful();
     }
@@ -154,8 +164,8 @@ class SystemHealthTest extends TestCase
 
         Livewire::test(DatabaseOverview::class)
             ->assertSee('Total size')
-            ->assertSee('SQLite')
-            ->assertDontSee((string) config('database.connections.sqlite.database'));
+            ->assertSee(DatabaseStats::isMysql() ? 'MySQL' : 'SQLite')
+            ->assertDontSee((string) DB::connection()->getConfig(DatabaseStats::isMysql() ? 'host' : 'database'));
         Livewire::test(DatabaseSizeChart::class)->assertSee('Database size, last 30 days (MB)');
         Livewire::test(DatabaseTables::class)
             ->assertSee('deliveries')
@@ -164,7 +174,11 @@ class SystemHealthTest extends TestCase
 
     public function test_the_database_page_takes_todays_snapshot(): void
     {
-        $this->actingAs($this->staff())->get('/admin/database')->assertOk()->assertSee('Database');
+        $page = $this->actingAs($this->staff())->get('/admin/database')->assertOk()->assertSee('Database');
+
+        // Only MySQL's figures can be old (#8940).
+        $note = 'can be up to a day old';
+        DB::connection()->getDriverName() === 'mysql' ? $page->assertSee($note) : $page->assertDontSee($note);
 
         $this->assertTrue(DB::table('db_table_snapshots')->where('date', '2026-11-18')->exists());
     }

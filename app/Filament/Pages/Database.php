@@ -9,6 +9,7 @@ use App\Filament\Widgets\DatabaseTables;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
 /**
@@ -28,6 +29,14 @@ class Database extends Page
     public function mount(): void
     {
         DatabaseStats::snapshot();
+    }
+
+    /** MySQL keeps the figures in information_schema for 24 hours by default (#8940). MariaDB doesn't. */
+    public function getSubheading(): ?string
+    {
+        return DB::connection()->getDriverName() === 'mysql'
+            ? 'Sizes and row counts come from MySQL and can be up to a day old.'
+            : null;
     }
 
     protected function getHeaderWidgets(): array

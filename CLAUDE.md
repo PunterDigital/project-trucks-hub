@@ -262,6 +262,8 @@ without a full build.
   estimate; uptime and `Threads_connected` from `SHOW GLOBAL STATUS`). Other drivers use
   `Schema::getTables()` (size only where SQLite has `dbstat`: Windows PHP's doesn't, so
   locally sizes are "—" and growth is in rows) plus `COUNT(*)`. Never a host or credentials.
+  MySQL caches those figures for up to 24 hours, which the page says (#8940). `SystemHealthTest`
+  runs on both: on MySQL never expect an exact row count from it.
 - `db_table_snapshots`: one row per day and table, `table_name` '*' = whole database.
   `hub:db-snapshot` (00:10) or opening the Database page stores today's once. Growth = now vs
   the latest snapshot on or before 7 / 30 days ago ("—" until there is one).
