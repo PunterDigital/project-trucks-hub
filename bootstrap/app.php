@@ -8,6 +8,7 @@ use App\Http\Middleware\RefuseListInput;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SignOutSuspended;
 use App\Http\Middleware\ThrottleAccountRequests;
+use App\Http\Middleware\VisitorAddressFromCloudflare;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -40,6 +41,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Behind Cloudflare (#5703): its ranges are in config/trustedproxy.php. Only the
         // visitor's address and the scheme are trusted, never a forwarded host.
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
+
+        // Before TrustProxies: the visitor's address comes from the header Cloudflare sets
+        // itself (#8379).
+        $middleware->prepend(VisitorAddressFromCloudflare::class);
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 

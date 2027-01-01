@@ -6,6 +6,7 @@ use App\Admin\QueueStats;
 use App\Admin\SchedulerStatus;
 use App\Auth\SteamProvider;
 use App\Models\User;
+use App\Support\ClientNetwork;
 use App\Support\PublicLimits;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Authenticated;
@@ -120,9 +121,9 @@ class AppServiceProvider extends ServiceProvider
 
     protected function configureRateLimiting(): void
     {
-        RateLimiter::for('device-code', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+        RateLimiter::for('device-code', fn (Request $request) => Limit::perMinute(10)->by(ClientNetwork::of($request->ip())));
         // The app polls every 5 s for up to 15 minutes; allow some slack for several PCs behind one IP.
-        RateLimiter::for('device-token', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+        RateLimiter::for('device-token', fn (Request $request) => Limit::perMinute(60)->by(ClientNetwork::of($request->ip())));
         // Runs after auth:sanctum, so there is always a user.
         RateLimiter::for('sync', fn (Request $request) => Limit::perMinute(120)->by('sync:'.$request->user()->id));
         // Preview images, sitemap, search and calendar files (#7445).

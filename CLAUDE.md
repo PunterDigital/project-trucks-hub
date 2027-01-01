@@ -21,6 +21,14 @@ every Bash call (the default `php` is 8.3), and run Composer as `php <that dir>/
 `php artisan wayfinder:generate --with-form` refreshes route helpers after route changes
 without a full build.
 
+## Packages (#7434)
+
+- A new release waits 7 days before an update takes it: `.npmrc` `min-release-age`, `composer.json`
+  `config.policy.cooldown`, Dependabot `cooldown`. A named security fix doesn't wait: npm with
+  `--min-release-age=0`, Composer with that package under `policy.cooldown.ignore` in a scratch
+  `COMPOSER_HOME`, never in the repo. The pull request names the advisory.
+- Workflow actions are pinned to a full commit with the version behind it. `WorkflowsTest` checks both.
+
 ## Domain
 
 - `deliveries` = synced jobs (Laravel's queue owns `jobs`; the UI says "jobs", routes are
@@ -539,7 +547,7 @@ without a full build.
   jobs") and a company's events. `hub:prune` deletes cards drawn over 7 days ago
   (`Housekeeping::prunePreviewImages`); a card that is asked for again is simply redrawn.
 - Limits (#7445): `App\Support\PublicLimits` holds the per-minute limits of the preview images, the
-  sitemap, the driver and company lists and event calendar files. Counted per visitor address
+  sitemap, the driver and company lists, event calendar files and invite pages. Counted per visitor address
   (an IPv6 /64 counts as one); on the two lists a signed-in driver has their own allowance, so a
   company on one connection doesn't share a limit. Keep them far above what Discord or a search
   engine asks for. Tests: `PublicLimitsTest`.
@@ -955,9 +963,13 @@ database, so a spec can't count on what an earlier file did. One part here: `npm
 - The site answers through Cloudflare. `config/trustedproxy.php` lists Cloudflare's published
   ranges (as MCPacks #5525; `TRUSTED_PROXIES` replaces them) and `bootstrap/app.php` trusts
   only X-Forwarded-For and X-Forwarded-Proto from them, so `$request->ip()` is the visitor and
-  per-IP limits (login, sign-up, forgot password) don't share one bucket per edge. Any other
+  per-IP limits (login, sign-up, forgot password) don't share one bucket per edge. The address is
+  `CF-Connecting-IP`: `VisitorAddressFromCloudflare` (before TrustProxies) puts it in place of the
+  forwarded list (#8379). Any other
   REMOTE_ADDR keeps its own address; a forwarded host is never trusted. `TrustedProxyTest`.
   Cloudflare changes its ranges rarely: recheck https://www.cloudflare.com/ips now and then.
+- Every limit that counts addresses uses `ClientNetwork::of($request->ip())`, so an IPv6 /64 is one
+  visitor. Never `->by($request->ip())`, and no bare `throttle:30,1` on a page guests can open.
 
 ## Quirks
 

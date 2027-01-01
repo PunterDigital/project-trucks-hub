@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\ClientNetwork;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -53,11 +54,11 @@ class ThrottleAccountRequests
         }
 
         if ($request->routeIs('register.store')) {
-            return ['account-register|'.$request->ip(), (int) config('auth.account_limits.register_per_hour'), 3600];
+            return ['account-register|'.ClientNetwork::of($request->ip()), (int) config('auth.account_limits.register_per_hour'), 3600];
         }
 
         if ($request->routeIs('password.email')) {
-            return ['account-password-reset|'.$request->ip(), (int) config('auth.account_limits.password_resets_per_minute'), 60];
+            return ['account-password-reset|'.ClientNetwork::of($request->ip()), (int) config('auth.account_limits.password_resets_per_minute'), 60];
         }
 
         return null;

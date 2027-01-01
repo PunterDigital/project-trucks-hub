@@ -7,9 +7,10 @@
 |
 | The Hub sits behind Cloudflare, so the address PHP sees is Cloudflare's
 | edge, not the visitor. Trusting Cloudflare's ranges makes $request->ip()
-| the visitor again (from X-Forwarded-For, which Cloudflare appends to), so
-| the login, sign-up and forgot-password limits hit one visitor, not everyone
-| on an edge. Only X-Forwarded-For and X-Forwarded-Proto are trusted
+| the visitor again, so the login, sign-up and forgot-password limits hit one
+| visitor, not everyone on an edge. The address is the one in CF-Connecting-IP,
+| which the VisitorAddressFromCloudflare middleware puts in X-Forwarded-For
+| (#8379). Only X-Forwarded-For and X-Forwarded-Proto are trusted
 | (bootstrap/app.php): Cloudflare passes a visitor's own X-Forwarded-Host
 | through untouched, and APP_URL / Steam's allowed hosts depend on the host.
 |
