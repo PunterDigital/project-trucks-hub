@@ -179,10 +179,7 @@ function toggleHidden() {
                             {{ formatMoney(job.income) }}
                         </dd>
                         <dd
-                            v-if="
-                                job.game_revenue !== null &&
-                                job.game_revenue !== job.declared_income
-                            "
+                            v-if="job.income !== job.declared_income"
                             class="text-xs text-muted-foreground"
                             data-test="job-offered"
                         >

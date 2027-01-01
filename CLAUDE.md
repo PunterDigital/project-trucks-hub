@@ -66,6 +66,7 @@ without a full build.
   every total and `summary()['income']` use `Delivery::INCOME_SQL` /
   `effectiveIncome()` (game revenue when present), as the app's own stats do, and
   `JobChecks`' income limit judges that figure too. New income sums must use the constant.
+  `summary()['income']` is null for a cancelled job (#8911): the pages show a dash, the totals leave it out.
 - Manual jobs (#4751): `source: MANUAL` (typed in by hand in the app) is never stored.
   `JobSyncController` accepts it (older apps still send it), deletes any copy it holds, leaves
   it out of `jobs` (older apps read that as synced, no link) and lists it under `skipped`.

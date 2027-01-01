@@ -49,6 +49,24 @@ test('a guest browses the feed, drivers, companies and leaderboards', async ({
     ).toBeVisible();
 });
 
+// #8911: nothing is paid for a cancelled job.
+test('a cancelled job has a dash for its income', async ({ page }) => {
+    await page.goto('/drivers/cleo-cancels');
+    const row = page.locator('[data-test="job-row"]');
+    await expect(row).toContainText('Cancelled');
+    await expect(row.locator('[data-test="job-row-income"]')).toHaveText('–');
+
+    await row.getByRole('link', { name: 'Porto' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Vigo');
+    await expect(page.locator('[data-test="job-income"]')).toHaveText('–');
+    await expect(page.locator('[data-test="job-offered"]')).toHaveText(
+        'Offered €9,999',
+    );
+    await expect(page.locator('[data-test="job-cancel-penalty"]')).toHaveText(
+        '€1,200',
+    );
+});
+
 test('registration asks for a username and lower-cases it', async ({
     page,
 }) => {
