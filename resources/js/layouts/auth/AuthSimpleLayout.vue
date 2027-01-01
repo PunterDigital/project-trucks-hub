@@ -2,12 +2,14 @@
 import { Link } from '@inertiajs/vue3';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import { Toaster } from '@/components/ui/sonner';
-import { home } from '@/routes';
+import { useSignupLinks } from '@/composables/useSignupLinks';
 
 defineProps<{
     title?: string;
     description?: string;
 }>();
+
+const { home } = useSignupLinks();
 </script>
 
 <template>

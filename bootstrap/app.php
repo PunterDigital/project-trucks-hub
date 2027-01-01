@@ -7,14 +7,17 @@ use App\Http\Middleware\RecordApiUsage;
 use App\Http\Middleware\RefuseListInput;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SignOutSuspended;
+use App\Http\Middleware\StartSession;
 use App\Http\Middleware\ThrottleAccountRequests;
 use App\Http\Middleware\VisitorAddressFromCloudflare;
+use App\Support\SignupLabel;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession as BaseStartSession;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use Sentry\Laravel\Integration;
 
@@ -52,7 +55,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
-        $middleware->web(append: [
+        // The same session, without sign-up labels in the stored page address (#8704).
+        $middleware->web(replace: [BaseStartSession::class => StartSession::class], append: [
             // A new password signs every other browser out (#7433).
             AuthenticateSession::class,
             // Card 6362: before anything reads the account forms' fields.
@@ -69,6 +73,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        // A form that comes back with an error keeps its label in the address, not in the session (#8704).
+        $exceptions->dontFlash(SignupLabel::FIELD);
         // Sentry (#4653): reports only when SENTRY_LARAVEL_DSN is set (production).
         Integration::handles($exceptions);
     })->create();

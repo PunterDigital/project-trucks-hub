@@ -2,6 +2,7 @@
 import { Form, Head } from '@inertiajs/vue3';
 import SteamButton from '@/components/hub/SteamButton.vue';
 import InputError from '@/components/InputError.vue';
+import SignupLabelField from '@/components/SignupLabelField.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
@@ -34,6 +35,7 @@ defineOptions({
         v-slot="{ errors, processing }"
         class="flex flex-col gap-6"
     >
+        <SignupLabelField />
         <div class="grid gap-6">
             <div class="grid gap-2">
                 <Label for="name">Name</Label>

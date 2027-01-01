@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Http\Controllers\Auth\SteamController;
 use App\Http\Controllers\NotificationController;
 use App\Models\User;
+use App\Support\SignupLabel;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
 use Inertia\Middleware;
@@ -59,6 +60,8 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'steamEnabled' => SteamController::enabled(),
+            // The label in this page's own address, for its links (#8704). Never the one an account has.
+            'signupLabel' => SignupLabel::forPage($request),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // The header bell (#4643). The 60 s auto-refresh reloads shared props too, so the
             // count stays current without its own poll.

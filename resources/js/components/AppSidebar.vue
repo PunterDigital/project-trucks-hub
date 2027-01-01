@@ -25,15 +25,8 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import {
-    dashboard,
-    download,
-    home,
-    leaderboards,
-    map,
-    privacy,
-    terms,
-} from '@/routes';
+import { useSignupLinks } from '@/composables/useSignupLinks';
+import { dashboard, leaderboards, map, privacy, terms } from '@/routes';
 import { index as blog } from '@/routes/blog';
 import { index as companies } from '@/routes/companies';
 import { index as drivers } from '@/routes/drivers';
@@ -42,6 +35,7 @@ import { index as guides } from '@/routes/guides';
 import type { NavItem } from '@/types';
 
 const page = usePage();
+const { home, download } = useSignupLinks();
 
 const mainNavItems = computed<NavItem[]>(() => [
     { title: 'Home', href: home(), icon: Home },

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\SecurityNotice;
 use App\Support\PasswordConfirmation;
 use App\Support\SecurityLog;
+use App\Support\SignupLabel;
 use App\Support\TextInput;
 use App\Support\Usernames;
 use Illuminate\Auth\Events\Registered;
@@ -46,7 +47,8 @@ class SteamController extends Controller
             return $refused;
         }
 
-        return $this->toSteam($request);
+        // Only someone who isn't signed in can be signing up (#8704).
+        return $this->toSteam($request, $user === null ? SignupLabel::in($request) : null);
     }
 
     /** Confirm it's you by signing in through Steam again (drivers without a password). */
@@ -76,8 +78,12 @@ class SteamController extends Controller
                 ->with('status', __('Steam sign-in failed. Please try again.'));
         }
 
+        // Checked against the list again. It is part of the return address Steam signed, so a
+        // changed one is refused like a changed state.
+        $label = SignupLabel::in($request);
+
         try {
-            $steam = $this->steamFor($state)->user();
+            $steam = $this->steamFor($state, $label)->user();
         } catch (Throwable $e) {
             report($e);
 
@@ -145,7 +151,7 @@ class SteamController extends Controller
             'avatar' => $steam->getAvatar(),
         ]);
 
-        return to_route('steam.complete');
+        return to_route('steam.complete', SignupLabel::query($label));
     }
 
     /** Whether this signed-in driver may link Steam now; a redirect that says why when not. */
@@ -186,30 +192,30 @@ class SteamController extends Controller
     }
 
     /** Send the browser to Steam with a fresh state that only its own session knows. */
-    private function toSteam(Request $request): RedirectResponse|\Symfony\Component\HttpFoundation\RedirectResponse
+    private function toSteam(Request $request, ?string $label = null): RedirectResponse|\Symfony\Component\HttpFoundation\RedirectResponse
     {
         $state = Str::random(40);
         $request->session()->put('steam_state', $state);
 
-        return $this->steamFor($state)->redirect();
+        return $this->steamFor($state, $label)->redirect();
     }
 
     /** The Steam provider with this flow's callback URL as its return_to. */
-    private function steamFor(string $state): Provider
+    private function steamFor(string $state, ?string $label): Provider
     {
         /** @var AbstractProvider $steam (Socialite::fake() swaps in a FakeProvider that forwards the call) */
         $steam = Socialite::driver('steam');
-        $steam->redirectUrl($this->callbackUrl($state));
+        $steam->redirectUrl($this->callbackUrl($state, $label));
 
         return $steam;
     }
 
-    /** The callback URL with the flow's state, signed by Steam as openid.return_to. */
-    private function callbackUrl(string $state): string
+    /** The callback URL with the flow's state and any sign-up label, signed by Steam as openid.return_to. */
+    private function callbackUrl(string $state, ?string $label): string
     {
         $base = (string) (config('services.steam.redirect') ?: route('steam.callback'));
 
-        return $base.(str_contains($base, '?') ? '&' : '?').http_build_query(['state' => $state]);
+        return $base.(str_contains($base, '?') ? '&' : '?').http_build_query(['state' => $state, ...SignupLabel::query($label)]);
     }
 
     public function complete(Request $request): Response|RedirectResponse
@@ -250,7 +256,11 @@ class SteamController extends Controller
             // Settings → Security or "Forgot password" sets a real one.
             'password' => Str::random(64),
         ]);
-        $user->forceFill(['steam_id' => $signup['steam_id'], 'avatar_url' => $signup['avatar']])->save();
+        $user->forceFill([
+            'steam_id' => $signup['steam_id'],
+            'avatar_url' => $signup['avatar'],
+            'signup_label' => SignupLabel::toStore($request->input(SignupLabel::FIELD)),
+        ])->save();
 
         $request->session()->forget('steam_signup');
 
@@ -258,7 +268,7 @@ class SteamController extends Controller
         Auth::login($user, remember: true);
         $request->session()->regenerate();
 
-        return to_route('dashboard');
+        return to_route('signup-question.show');
     }
 
     public function destroy(Request $request): RedirectResponse

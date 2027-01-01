@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\SignupQuestionController;
 use App\Http\Controllers\Auth\SteamController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\CompanyActivityController;
@@ -104,6 +105,12 @@ Route::middleware('guest')->group(function () {
 Route::get('auth/steam', [SteamController::class, 'redirect'])->name('steam.redirect');
 Route::get('auth/steam/callback', [SteamController::class, 'callback'])->name('steam.callback');
 Route::get('auth/steam/confirm', [SteamController::class, 'confirm'])->middleware('auth')->name('steam.confirm');
+
+// One optional question straight after sign-up (#8704), before the email is confirmed.
+Route::middleware('auth')->group(function () {
+    Route::get('welcome', [SignupQuestionController::class, 'show'])->name('signup-question.show');
+    Route::post('welcome', [SignupQuestionController::class, 'store'])->name('signup-question.store');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');

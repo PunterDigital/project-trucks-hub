@@ -5,11 +5,13 @@ namespace App\Models;
 use App\Achievements\Progress;
 use App\Achievements\TopTenWeeks;
 use App\Admin\StaffLog;
+use App\Enums\HeardFrom;
 use App\Enums\NoticeType;
 use App\Http\Controllers\SitemapController;
 use App\Support\CompanyRoster;
 use App\Support\ImageStore;
 use App\Support\LinkPreview;
+use App\Support\SignupLabel;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -60,11 +62,13 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property string|null $home_feed
+ * @property string|null $signup_label {@see SignupLabel}; null for accounts from before #8704
+ * @property HeardFrom|null $heard_from
  * @property-read CompanyMember|null $membership
  * @property-read LiveStatus|null $liveStatus
  */
 #[Fillable(['name', 'email', 'password', 'username', 'profile_private', 'show_on_map', 'show_steam_profile'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'signup_label', 'heard_from'])]
 class User extends Authenticatable implements FilamentUser, MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -91,6 +95,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
             'suspended_at' => 'datetime',
             'mail_opt_outs' => 'array',
             'bell_opt_outs' => 'array',
+            'heard_from' => HeardFrom::class,
         ];
     }
 

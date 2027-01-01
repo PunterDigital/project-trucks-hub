@@ -8,8 +8,9 @@ import JobList from '@/components/hub/JobList.vue';
 import OnTheRoad from '@/components/hub/OnTheRoad.vue';
 import Panel from '@/components/hub/Panel.vue';
 import { Button } from '@/components/ui/button';
+import { useSignupLinks } from '@/composables/useSignupLinks';
 import { formatCount, formatKm } from '@/lib/format';
-import { dashboard, home, leaderboards, register } from '@/routes';
+import { dashboard, leaderboards } from '@/routes';
 import type {
     DriverSummary,
     JobSummary,
@@ -33,6 +34,7 @@ defineProps<{
 }>();
 
 const page = usePage();
+const { home, register } = useSignupLinks();
 const signedIn = computed(() => page.props.auth.user !== null);
 
 // Latest deliveries tabs (#4647): Everyone / Following / My company, remembered per driver.
@@ -155,7 +157,7 @@ const FEED_EMPTY: Record<Feed, string> = {
                         <Link
                             v-for="f in feeds"
                             :key="f"
-                            :href="home({ query: { feed: f } })"
+                            :href="home({ feed: f })"
                             role="tab"
                             :aria-selected="feed === f"
                             preserve-scroll

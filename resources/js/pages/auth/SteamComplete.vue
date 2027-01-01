@@ -2,6 +2,7 @@
 import { Form, Head } from '@inertiajs/vue3';
 import DriverAvatar from '@/components/hub/DriverAvatar.vue';
 import InputError from '@/components/InputError.vue';
+import SignupLabelField from '@/components/SignupLabelField.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -41,6 +42,7 @@ defineProps<{
         class="flex flex-col gap-6"
         v-slot="{ errors, processing }"
     >
+        <SignupLabelField />
         <div class="grid gap-2">
             <Label for="name">Display name</Label>
             <Input

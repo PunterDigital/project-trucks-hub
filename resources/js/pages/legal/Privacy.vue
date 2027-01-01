@@ -38,6 +38,19 @@ defineOptions({
                 password.
             </li>
             <li>
+                <strong>How you found us:</strong> if you sign up from a link we
+                posted, a short label that says where we posted it, such as
+                "reddit_01". Everyone who uses that link gets the same label. If
+                you choose to answer "How did you hear about us?", we keep your
+                answer too. On the Hub, only staff see them. If you sign up with
+                Steam, the label passes through Steam's sign-in. It can also be
+                in our server logs and error reports, as part of the page
+                address. We use the label and your answer to learn where drivers
+                find us. The copies saved on your account are in your data
+                download, and they're deleted with your account. Copies in
+                server logs and error reports aren't part of that.
+            </li>
+            <li>
                 <strong>Pictures you upload:</strong> a profile picture, and a
                 company logo and banner if you run a company. We keep a resized
                 copy only (the original file and anything inside it, such as
@@ -184,7 +197,7 @@ defineOptions({
         <p>
             Only the ones the site needs: a session cookie that keeps you signed
             in, a security token against forged requests, and your theme and
-            sidebar choices. No analytics, no advertising, no tracking, so
+            sidebar choices. No analytics, advertising or tracking cookies, so
             there's no cookie banner.
         </p>
 
