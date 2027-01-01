@@ -36,3 +36,42 @@ test('a driver changes their password, then their email address', async ({
     ).toBeVisible();
     await expect(current).toHaveCount(0);
 });
+
+// #7443: a company never loses its owner without anyone noticing.
+test('an owner hands the company over before deleting their account', async ({
+    page,
+}) => {
+    await logIn(page, 'otto-handover@example.com');
+
+    await page.goto('/settings/profile');
+    const notice = page.locator('[data-test="hand-over-first"]');
+    await expect(notice).toContainText('You own Handover Haulage');
+    await expect(page.locator('[data-test="delete-user-button"]')).toHaveCount(
+        0,
+    );
+    await notice.getByRole('link', { name: 'Handover Haulage' }).click();
+    await expect(
+        page.getByRole('heading', { name: 'Handover Haulage' }),
+    ).toBeVisible();
+});
+
+test('a company with only its owner in it goes with the account', async ({
+    page,
+}) => {
+    await logIn(page, 'olga-alone@example.com');
+
+    await page.goto('/settings/profile');
+    await page.locator('[data-test="delete-user-button"]').click();
+    await expect(page.locator('[data-test="company-goes-too"]')).toHaveText(
+        'Your company Solo Spedition is deleted too: you are its only member.',
+    );
+    await page
+        .getByRole('dialog')
+        .getByLabel('Password', { exact: true })
+        .fill('password');
+    await page.locator('[data-test="confirm-delete-user-button"]').click();
+    await expect(page).toHaveURL(/\/$/);
+
+    await page.goto('/companies?search=Solo');
+    await expect(page.getByText('Solo Spedition')).toHaveCount(0);
+});

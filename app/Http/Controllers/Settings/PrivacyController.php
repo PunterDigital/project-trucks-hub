@@ -55,7 +55,7 @@ class PrivacyController extends Controller
     public function destroyJobs(Request $request): RedirectResponse
     {
         // A mass delete fires no model events: forget their "Top ten" weeks (#5732) and preview
-        // images (#7445) first, and keep the decisions staff and the checks made (#7468).
+        // images (#7445) first, and keep what a deleted job leaves behind (#7468, #8334).
         TopTenWeeks::forgetUser($request->user());
         LinkPreview::forgetJobsOf($request->user());
         $deleted = DB::transaction(function () use ($request): int {
@@ -242,13 +242,15 @@ class PrivacyController extends Controller
                     ->except(['id', 'user_id', 'company_id'])
                     ->all())
                 ->all(),
-            // What was decided about jobs the driver deleted since (#7468).
-            'deleted_job_decisions' => JobDecision::query()
+            // What is kept of jobs the driver deleted (#8334), with what was decided about them (#7468).
+            'deleted_jobs' => JobDecision::query()
+                ->with('company')
                 ->where('user_id', $user->id)
                 ->orderBy('id')
                 ->get()
                 ->map(fn (JobDecision $d) => [
                     'client_id' => $d->client_id,
+                    'company' => $d->company?->name,
                     'fingerprint' => $d->fingerprint,
                     'review' => $d->review,
                     'review_note' => $d->review_note,

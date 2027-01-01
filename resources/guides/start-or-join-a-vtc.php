@@ -83,7 +83,7 @@ MD,
         ],
         [
             'How do I leave a company I own?',
-            'Hand ownership over to another member first. If you are the only member, delete the company instead. Members keep their jobs either way.',
+            'Hand ownership over to another member first. If you are the only member, delete the company instead. Members keep their jobs either way. Deleting your Hub account works the same way, except that a company with only you in it is deleted with your account.',
         ],
         [
             'Do private profiles count towards the company?',

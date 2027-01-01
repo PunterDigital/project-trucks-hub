@@ -43,6 +43,8 @@ class Moderation
             // Linked apps stop syncing at once, and the driver drops off the map and "on the road".
             $user->tokens()->delete();
             $user->liveStatus()->delete();
+            // Nobody joins a company through a suspended driver's link (#8326).
+            $invites = CompanyRoster::revokeAllInvitesOf($user);
             // Database sessions: sign them out everywhere now, not only on their next request.
             if (config('session.driver') === 'database') {
                 DB::table((string) config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
@@ -52,6 +54,7 @@ class Moderation
                 'suspended' => true,
                 'reason' => $reason,
                 'linked_apps_revoked' => $tokens,
+                'invite_links_revoked' => $invites,
             ], $staff);
         });
     }
@@ -211,6 +214,39 @@ class Moderation
         });
 
         $member->user->notify(HubNotice::removedFromCompany($member->company));
+    }
+
+    /**
+     * Gives a company that has no owner (their account is gone) a new one from its members (#7443).
+     * Nothing does this by itself: staff choose.
+     */
+    public static function setOwner(CompanyMember $member, string $reason, ?User $staff = null): void
+    {
+        DB::transaction(function () use ($member, $reason, $staff) {
+            $company = Company::query()->whereKey($member->company_id)->lockForUpdate()->firstOrFail();
+            if ($company->hasOwner()) {
+                throw new ModerationRefused('This company already has an owner.');
+            }
+
+            $member->refresh()->loadMissing('user');
+            if ($member->user->isSuspended()) {
+                throw new ModerationRefused('That driver is suspended.');
+            }
+
+            $before = $member->role->value;
+            $member->update(['role' => CompanyRole::Owner]);
+            Audit::record('company.owner_set', $company, [
+                'owner' => null,
+                'role' => $before,
+            ], [
+                'owner' => $member->user->name,
+                'owner_id' => $member->user_id,
+                'reason' => $reason,
+            ], $staff);
+        });
+
+        $member->loadMissing('company');
+        $member->user->notify(HubNotice::ownershipGiven($member->company));
     }
 
     public static function resolveReport(Report $report, string $note, ?User $staff = null): void

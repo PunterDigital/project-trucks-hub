@@ -10,6 +10,7 @@ use App\Models\Delivery;
 use App\Models\User;
 use App\Support\CompanyRanks;
 use App\Support\DiscordWebhook;
+use App\Sync\BatchDecisions;
 use App\Sync\JobChecks;
 use App\Sync\JobDecisions;
 use App\Sync\NewJobAllowance;
@@ -79,6 +80,8 @@ class JobSyncController extends Controller
         $announce = [];
         $ids = DB::transaction(function () use ($data, $user, $companyId, $allowance, &$refused, &$skipped, &$announce) {
             $ids = [];
+            // What is known about earlier copies of these jobs, for the whole batch at once (#8325).
+            $decisions = new BatchDecisions($user, array_values($data['jobs']));
             foreach ($data['jobs'] as $job) {
                 // Jobs typed in by hand stay on the driver's PC (#4751): nothing on the Hub can
                 // check them. Older apps still send them, so they're accepted and dropped, and a
@@ -143,9 +146,10 @@ class JobSyncController extends Controller
                 ];
                 $delivery->fill($figures);
 
-                // #7468: a deleted job that comes back keeps what staff or the checks decided.
+                // A deleted job that comes back keeps what staff or the checks decided (#7468) and
+                // the company it was driven for (#8334).
                 if (! $delivery->exists) {
-                    JobDecisions::restore($delivery, $user);
+                    $decisions->restore($delivery);
                 }
 
                 // #5530: staff approved the figures they saw. A re-sync that changes any of them
@@ -173,7 +177,7 @@ class JobSyncController extends Controller
                 // (#4651) keeps their decision: no more checks.
                 if ($delivery->hub_flag_reason === null && ! $delivery->staff_reviewed) {
                     $check = JobChecks::run($delivery);
-                    if (JobDecisions::matchesAnother($delivery)) {
+                    if ($decisions->matchesAnother($delivery)) {
                         $check['reasons'][] = JobDecisions::MATCH_REASON;
                     }
                     if ($check['reasons'] !== []) {
@@ -184,6 +188,7 @@ class JobSyncController extends Controller
 
                 $isNew = ! $delivery->exists;
                 $delivery->save();
+                $decisions->stored($delivery);
 
                 // Staff see in the audit log why an approved job is pending again; the driver's
                 // re-sync is the actor.

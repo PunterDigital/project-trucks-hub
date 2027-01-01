@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Enums\CompanyRole;
+use App\Models\Company;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -140,6 +142,45 @@ class ProfileUpdateTest extends TestCase
 
         $this->assertGuest();
         $this->assertNull($user->fresh());
+    }
+
+    public function test_an_owner_hands_the_company_over_before_deleting_their_account(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $company = Company::factory()->create(['name' => 'Handy Haulage']);
+        $company->members()->create(['user_id' => $user->id, 'role' => CompanyRole::Owner]);
+        $member = $company->members()->create(['user_id' => $other->id, 'role' => CompanyRole::Driver]);
+
+        $this->actingAs($user)->get(route('profile.edit'))->assertInertia(fn ($page) => $page
+            ->where('ownedCompany', ['name' => 'Handy Haulage', 'slug' => $company->slug, 'others' => 1]));
+        $this->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect(route('profile.edit'));
+        $this->assertAuthenticatedAs($user);
+        $this->assertNotNull($user->fresh());
+        $this->assertNotNull($company->fresh());
+
+        $this->patch(route('companies.members.update', [$company, $member]), ['role' => 'owner']);
+        $user->unsetRelation('membership');
+        $this->get(route('profile.edit'))->assertInertia(fn ($page) => $page->where('ownedCompany', null));
+        $this->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect(route('home'));
+        $this->assertNull($user->fresh());
+        $this->assertSame(CompanyRole::Owner, $member->refresh()->role);
+    }
+
+    public function test_a_company_with_nobody_else_in_it_goes_with_the_account(): void
+    {
+        $user = User::factory()->create();
+        $company = Company::factory()->create();
+        $company->members()->create(['user_id' => $user->id, 'role' => CompanyRole::Owner]);
+        $others = Company::factory()->create();
+        $others->members()->create(['user_id' => User::factory()->create()->id, 'role' => CompanyRole::Owner]);
+
+        $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect(route('home'));
+
+        $this->assertGuest();
+        $this->assertNull($user->fresh());
+        $this->assertNull($company->fresh());
+        $this->assertNotNull($others->fresh());
     }
 
     public function test_correct_password_must_be_provided_to_delete_account()

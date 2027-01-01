@@ -341,12 +341,17 @@ without a full build.
   job shows only to its driver (job page, profile list, feeds, company page, link previews) and
   counts nowhere. Approved jobs show and count even with the app's flag. Discord posts only
   cleared jobs; one approved later isn't posted.
-- Deleted jobs (#7468): `Delivery`'s `deleting` event (and `JobDecisions::rememberAll()` for the
-  mass delete in Settings → Privacy) keeps a `job_decisions` row for a job that was rejected,
-  hidden by staff or Hub-flagged: driver, `client_id`, the decision, a fingerprint (cities, cargo,
-  2-minute completion time). `JobSyncController` gives a returning id its decision back and holds
-  a look-alike under another id for review. Approvals aren't kept. Rows go with the account. A new
-  mass delete of a driver's jobs must call `rememberAll()` first.
+- Deleted jobs (#7468, #8334): `Delivery`'s `deleting` event (and `JobDecisions::rememberAll()` for
+  the mass delete in Settings → Privacy) keeps a `job_decisions` row for every job: driver,
+  `client_id` and the company it was driven for. A job that was rejected, hidden by staff or
+  Hub-flagged also keeps the decision and a fingerprint (cities, cargo, 2-minute completion time);
+  `fingerprint` is null on the others, so they never hold a look-alike. `JobSyncController` gives a
+  returning id its company and decision back and holds a look-alike of a turned-down job under
+  another id for review. Approvals aren't kept. Rows go with the account. `company_known` is false
+  on rows from before Jan 2027. A new mass delete of a driver's jobs must call `rememberAll()` first.
+- A sync reads those rows once per batch through `App\Sync\BatchDecisions` (#8325), which also keeps
+  the jobs the batch itself stored. Anything new it needs per job belongs in its constructor, not in
+  the loop (`JobDecisionsTest::test_a_batch_reads_the_records_once`).
 - Driver's view: `JobStatusBadge` "Pending review" / "Rejected"; the job page says why
   (`review_reasons`, `Delivery::REVIEW_TIME` "Reviews usually take no more than 12 hours.") or
   shows the rejection note. Summaries carry `review` instead of the old `flagged`.
@@ -488,7 +493,8 @@ without a full build.
 - "Upcoming" = not cancelled and starting less than `UPCOMING_GRACE_HOURS` (3) ago. Answers
   close then, and on cancel. Every company is public, so every event is; members answer, and
   with `open` any signed-in driver can (`CompanyEvent::canAnswer`). A full event refuses new
-  "going" answers (maybe still works).
+  "going" answers (maybe still works); the answer is counted and stored under a lock on the event
+  row (#7440).
 - Times: the form's `datetime-local` is the browser's local time; a hidden `starts_at` input
   sends it as UTC ISO. Pages format with `formatEventTime` (viewer's zone). Create and changed
   start times must be in the future; an unchanged past one can still be edited.
@@ -815,12 +821,15 @@ database, so a spec can't count on what an earlier file did. One part here: `npm
   can't both take a single-use link's last use; if the join then fails (they joined
   elsewhere meanwhile) `release()` gives it back. A member of the company opening its link
   uses nothing. Only live links are listed (`scopeUsable`).
-- Leaving, being removed, dropping to driver or deleting the account revokes the live links
-  that person made (`CompanyRoster::revokeInvitesOf`). Every removal (company or staff) goes
+- Leaving, being removed, dropping to driver, being suspended (#8326) or deleting the account
+  revokes the live links that person made (`CompanyRoster::revokeInvitesOf` / `revokeAllInvitesOf`). Every removal (company or staff) goes
   through `CompanyRoster::remove()`, which also writes a `company_removals` row (#7475): open
   joining and invite links refuse that driver until a manager accepts their application or
   clicks "Let back in" (edit page `#removals`). Leaving by yourself writes no row. A new way
   into a company must check `CompanyRoster::wasRemoved()`.
+- An owner can't delete their account while others are in the company; a company with nobody else in
+  it is deleted with the account (#7443, `ProfileController::destroy`). Companies that lost their
+  owner before that: admin → Companies, filter "Without an owner", action "Choose a new owner".
 - E2E (`invites.spec.ts`): Ivy Invite owns Invite Only Freight (closed); Ian Invitee joins
   with a single-use link, Gwen Guest signs in from the invite page. Revoke uses `confirm()`:
   `page.once('dialog', d => d.accept())`.

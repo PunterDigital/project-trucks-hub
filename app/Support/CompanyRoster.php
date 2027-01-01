@@ -7,6 +7,7 @@ use App\Enums\ApplicationStatus;
 use App\Enums\CompanyRole;
 use App\Models\Company;
 use App\Models\CompanyApplication;
+use App\Models\CompanyInvite;
 use App\Models\CompanyMember;
 use App\Models\User;
 use App\Notifications\HubNotice;
@@ -65,6 +66,12 @@ class CompanyRoster
     public static function revokeInvitesOf(Company $company, User $user): int
     {
         return $company->invites()->usable()->where('created_by', $user->id)->update(['revoked_at' => now()]);
+    }
+
+    /** Revokes every live invite link `$user` made, for an account that goes or is suspended. */
+    public static function revokeAllInvitesOf(User $user): int
+    {
+        return CompanyInvite::query()->usable()->where('created_by', $user->id)->update(['revoked_at' => now()]);
     }
 
     public static function wasRemoved(Company $company, User $user): bool

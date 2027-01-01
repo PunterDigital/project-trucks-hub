@@ -6,6 +6,7 @@ use App\Achievements\Progress;
 use App\Achievements\TopTenWeeks;
 use App\Enums\NoticeType;
 use App\Http\Controllers\SitemapController;
+use App\Support\CompanyRoster;
 use App\Support\ImageStore;
 use App\Support\LinkPreview;
 use Database\Factories\UserFactory;
@@ -133,7 +134,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
             $user->tokens()->delete();
             $user->notifications()->delete();
             // Before `created_by` is nulled: a deleted account's company links stop working (#7475).
-            CompanyInvite::query()->usable()->where('created_by', $user->id)->update(['revoked_at' => now()]);
+            CompanyRoster::revokeAllInvitesOf($user);
             ImageStore::delete($user->avatar_path);
             // Their jobs go by cascade, with no model events: "Top ten" weeks they were in (#5732).
             TopTenWeeks::forgetUser($user);

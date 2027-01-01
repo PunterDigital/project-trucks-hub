@@ -12,6 +12,7 @@ use App\Models\EventRsvp;
 use App\Models\User;
 use App\Notifications\HubNotice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -171,6 +172,25 @@ class CompanyEventTest extends TestCase
             ->where('event.going', 1)
             ->has('attendees.going', 1)
             ->has('attendees.maybe', 1));
+    }
+
+    public function test_the_last_place_goes_to_one_driver(): void
+    {
+        [$company, , $manager, $driver] = $this->company();
+        $event = $this->event($company, ['max_drivers' => 1]);
+
+        // Someone else answers after the request has loaded the event, before its own count.
+        $seen = 0;
+        CompanyEvent::retrieved(function () use (&$seen, $event, $manager) {
+            if (++$seen === 2) {
+                $this->assertGreaterThan(1, DB::transactionLevel());
+                EventRsvp::query()->forceCreate(['company_event_id' => $event->id, 'user_id' => $manager->id, 'status' => RsvpStatus::Going]);
+            }
+        });
+        $this->actingAs($driver)->post(route('events.rsvp', $event), ['status' => 'going']);
+
+        $this->assertSame(2, $seen);
+        $this->assertSame([$manager->id], EventRsvp::query()->where('status', RsvpStatus::Going)->pluck('user_id')->all());
     }
 
     public function test_cancelling_tells_going_and_maybe_and_closes_answers(): void

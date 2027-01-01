@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 /**
  * Data for the Playwright suite (tests/e2e). Add new records at the END, so the ids of
@@ -686,6 +687,36 @@ class E2ESeeder extends Seeder
             'username' => 'cara-change',
             'password' => $password,
         ])->forceFill(['email_verified_at' => now(), 'password_set_at' => now(), 'created_at' => now()->subYear()])->save();
+
+        // Deleting an account that owns a company (#7443): account.spec.ts uses Otto and Olga Owner.
+        // Otto's company has a driver in it, Olga is alone in hers.
+        foreach ([['Otto Handover', 'otto-handover', 'Handover Haulage', 'HOH'], ['Olga Alone', 'olga-alone', 'Solo Spedition', 'SOS']] as [$name, $username, $companyName, $tag]) {
+            $user = User::query()->create([
+                'name' => $name,
+                'email' => $username.'@example.com',
+                'username' => $username,
+                'password' => $password,
+            ]);
+            $user->forceFill(['email_verified_at' => now(), 'password_set_at' => now(), 'created_at' => now()->subYear()])->save();
+            $owned = Company::query()->create([
+                'name' => $companyName,
+                'slug' => Str::slug($companyName),
+                'tag' => $tag,
+                'description' => 'Here for one test.',
+                'recruitment' => Recruitment::Closed,
+            ]);
+            $owned->forceFill(['created_at' => now()->subYear()])->save();
+            $owned->members()->create(['user_id' => $user->id, 'role' => CompanyRole::Owner]);
+        }
+        $paula = User::query()->create([
+            'name' => 'Paula Passenger',
+            'email' => 'paula-passenger@example.com',
+            'username' => 'paula-passenger',
+            'password' => $password,
+        ]);
+        $paula->forceFill(['email_verified_at' => now(), 'password_set_at' => now(), 'created_at' => now()->subYear()])->save();
+        Company::query()->where('slug', 'handover-haulage')->firstOrFail()
+            ->members()->create(['user_id' => $paula->id, 'role' => CompanyRole::Driver]);
 
         // Levels and achievements (#4645) for everything seeded above, silently, as on deploy.
         Artisan::call('hub:progress');
