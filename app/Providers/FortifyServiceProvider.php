@@ -6,7 +6,10 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Controllers\Auth\SteamController;
 use App\Http\Responses\NeutralPasswordResetLinkResponse;
+use App\Http\Responses\NeutralPasswordResetResponse;
+use App\Http\Responses\SignedOutResponse;
 use App\Support\ClientNetwork;
+use Filament\Auth\Http\Responses\Contracts\LogoutResponse as FilamentLogoutResponse;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -15,6 +18,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
+use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
@@ -25,8 +30,14 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Signing out, here or in the admin panel, clears the page data in the browser's history.
+        $this->app->singleton(LogoutResponse::class, SignedOutResponse::class);
+        $this->app->bind(FilamentLogoutResponse::class, SignedOutResponse::class);
+
         // Card 5532: "Forgot password" doesn't say whether an address has an account.
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, NeutralPasswordResetLinkResponse::class);
+        // Nor does choosing a new password with a link that doesn't work (#7428).
+        $this->app->bind(FailedPasswordResetResponse::class, NeutralPasswordResetResponse::class);
     }
 
     /**

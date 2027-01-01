@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DeviceAuthorization;
+use App\Support\TextInput;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,7 +14,7 @@ class LinkDeviceController extends Controller
 {
     public function show(Request $request): Response
     {
-        $code = (string) $request->query('code', '');
+        $code = TextInput::of($request->query('code'));
         $auth = $code !== '' ? $this->find($code) : null;
 
         return Inertia::render('link/Show', [

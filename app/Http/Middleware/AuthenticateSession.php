@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession as BaseAuthenticateSession;
+use Inertia\Inertia;
 
 /**
  * Laravel's AuthenticateSession for the web group (#7433): a session whose password hash no longer
@@ -22,5 +23,15 @@ class AuthenticateSession extends BaseAuthenticateSession
         }
 
         return parent::handle($request, $next);
+    }
+
+    protected function logout($request)
+    {
+        try {
+            parent::logout($request);
+        } finally {
+            // The session was just emptied (#7437).
+            Inertia::clearHistory();
+        }
     }
 }

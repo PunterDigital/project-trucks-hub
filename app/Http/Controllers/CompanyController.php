@@ -31,6 +31,7 @@ use App\Support\ImageStore;
 use App\Support\LinkPreview;
 use App\Support\Period;
 use App\Support\Stats;
+use App\Support\TextInput;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,7 @@ class CompanyController extends Controller
 
     public function index(Request $request): Response
     {
-        $search = trim((string) $request->query('search', ''));
+        $search = TextInput::of($request->query('search'));
 
         $companies = Company::query()
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
@@ -92,7 +93,7 @@ class CompanyController extends Controller
             return $this->alreadyInCompany();
         }
 
-        $request->merge(['tag' => Str::upper(trim((string) $request->input('tag')))]);
+        $request->merge(['tag' => Str::upper(TextInput::of($request->input('tag')))]);
         $data = $request->validate($this->rules());
 
         $company = DB::transaction(function () use ($data, $user) {
@@ -296,7 +297,7 @@ class CompanyController extends Controller
     {
         $this->authorizeManage($request, $company);
 
-        $request->merge(['tag' => Str::upper(trim((string) $request->input('tag')))]);
+        $request->merge(['tag' => Str::upper(TextInput::of($request->input('tag')))]);
         $data = $request->validate($this->rules($company));
 
         if ($data['name'] !== $company->name) {

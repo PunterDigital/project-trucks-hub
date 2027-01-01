@@ -26,10 +26,15 @@ class ListInputTest extends TestCase
             ['login.store', 'password'],
             ['register.store', 'email'],
             ['register.store', 'password'],
+            ['register.store', 'username'],
+            ['register.store', 'name'],
             ['password.email', 'email'],
             ['password.update', 'email'],
             ['password.update', 'password'],
             ['password.update', 'token'],
+            ['steam.store', 'username'],
+            ['steam.store', 'name'],
+            ['steam.store', 'email'],
         ];
     }
 
@@ -40,6 +45,7 @@ class ListInputTest extends TestCase
 
         $input = [
             'name' => 'Someone',
+            'username' => 'someone',
             'email' => $user->email,
             'password' => 'password',
             'password_confirmation' => 'password',
@@ -50,6 +56,31 @@ class ListInputTest extends TestCase
         $this->postJson(route($route), $input)->assertUnprocessable()->assertJsonValidationErrorFor($field);
         $this->post(route($route), $input)->assertRedirect()->assertSessionHasErrors($field);
         $this->assertGuest();
+    }
+
+    /** @return list<array{0: string}> */
+    public static function pages(): array
+    {
+        return [
+            ['/drivers?search[]=x'],
+            ['/companies?search[]=x'],
+            ['/leaderboards?period[]=x'],
+            ['/leaderboards?metric[]=x&board[]=x'],
+            ['/link?code[]=x'],
+        ];
+    }
+
+    #[DataProvider('pages')]
+    public function test_a_list_in_a_pages_address_counts_as_nothing(string $address): void
+    {
+        $this->actingAs(User::factory()->create())->get($address)->assertOk();
+    }
+
+    public function test_a_list_as_a_company_tag_is_refused(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->post(route('companies.store'), ['name' => 'List Lines', 'tag' => ['x'], 'recruitment' => 'open'])
+            ->assertSessionHasErrors('tag');
     }
 
     public function test_lists_count_towards_the_sign_in_limit(): void

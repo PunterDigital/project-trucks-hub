@@ -718,6 +718,14 @@ class E2ESeeder extends Seeder
         Company::query()->where('slug', 'handover-haulage')->firstOrFail()
             ->members()->create(['user_id' => $paula->id, 'role' => CompanyRole::Driver]);
 
+        // Signing out and pressing Back (#7437): account.spec.ts uses Hal History.
+        User::query()->create([
+            'name' => 'Hal History',
+            'email' => 'hal-history@example.com',
+            'username' => 'hal-history',
+            'password' => $password,
+        ])->forceFill(['email_verified_at' => now(), 'password_set_at' => now(), 'created_at' => now()->subYear()])->save();
+
         // Levels and achievements (#4645) for everything seeded above, silently, as on deploy.
         Artisan::call('hub:progress');
     }

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Notifications\SecurityNotice;
 use App\Support\PasswordConfirmation;
+use App\Support\TextInput;
 use App\Support\Usernames;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -229,7 +230,7 @@ class SteamController extends Controller
             return to_route('login');
         }
 
-        $request->merge(['username' => Str::lower(trim((string) $request->input('username')))]);
+        $request->merge(['username' => Str::lower(TextInput::of($request->input('username')))]);
         $data = $request->validate($this->profileRules());
 
         if (User::query()->where('steam_id', $signup['steam_id'])->exists()) {

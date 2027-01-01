@@ -90,6 +90,9 @@ class PostResource extends Resource
                         ->disk(ImageStore::DISK)
                         ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
                         ->maxSize(2048)
+                        ->rule(ImageStore::DIMENSIONS_RULE)
+                        // Only a picture uploaded here, never the path of another file (#7431).
+                        ->preventFilePathTampering()
                         // Re-encoded like every other upload: no original bytes (EXIF, GPS) are kept.
                         ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file): string => ImageStore::store($file, ImageKind::Cover)),
                 ]),

@@ -46,6 +46,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // itself (#8379).
         $middleware->prepend(VisitorAddressFromCloudflare::class);
 
+        // Only APP_URL's own host is answered (#7428); any other is a 400. Off in tests and
+        // when APP_ENV is `local`. A second domain needs its host here first.
+        $middleware->trustHosts(subdomains: false);
+
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->web(append: [

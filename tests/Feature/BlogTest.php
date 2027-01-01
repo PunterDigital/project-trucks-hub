@@ -265,6 +265,14 @@ class BlogTest extends TestCase
         $this->assertSame([1200, 630], [$width, $height]);
         $this->get(ImageStore::url($first))->assertOk();
 
+        // Saving something else keeps it.
+        Livewire::test(EditPost::class, ['record' => $post->id])
+            ->fillForm(['title' => 'Another title'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertSame($first, $post->refresh()->cover_path);
+        Storage::disk(ImageStore::DISK)->assertExists($first);
+
         // Removed in the form: the file goes with it.
         Livewire::test(EditPost::class, ['record' => $post->id])
             ->fillForm(['cover_path' => null])
@@ -284,6 +292,27 @@ class BlogTest extends TestCase
 
         $post->delete();
         Storage::disk(ImageStore::DISK)->assertMissing($second);
+    }
+
+    public function test_a_cover_is_a_picture_uploaded_here_and_not_too_large(): void
+    {
+        $this->actingAs($this->staff());
+        $post = Post::factory()->create(['slug' => 'no-cover']);
+
+        Livewire::test(EditPost::class, ['record' => $post->id])
+            ->fillForm(['cover_path' => UploadedFile::fake()->image('wide.png', ImageStore::MAX_SIDE + 1, 10)])
+            ->call('save')
+            ->assertHasFormErrors(['cover_path']);
+
+        // The path of a file that is there but wasn't uploaded for this post.
+        $other = 'avatars/'.str_repeat('a', 40).'.webp';
+        Storage::disk(ImageStore::DISK)->put($other, 'x');
+        Livewire::test(EditPost::class, ['record' => $post->id])
+            ->set('data.cover_path', [$other])
+            ->call('save');
+
+        $this->assertNull($post->refresh()->cover_path);
+        Storage::disk(ImageStore::DISK)->assertExists($other);
     }
 
     public function test_drivers_cannot_reach_the_posts_admin(): void

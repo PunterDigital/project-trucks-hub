@@ -977,6 +977,12 @@ database, so a spec can't count on what an earlier file did. One part here: `npm
   forwarded list (#8379). Any other
   REMOTE_ADDR keeps its own address; a forwarded host is never trusted. `TrustedProxyTest`.
   Cloudflare changes its ranges rarely: recheck https://www.cloudflare.com/ips now and then.
+- Page data in the browser's history is encrypted and the key is dropped on the way out (#7437).
+  Anything new that signs someone out calls `Inertia::clearHistory()` after the session is emptied
+  (`SignedOutHistoryTest`).
+- Only APP_URL's own host is answered, any other gets a 400 (#7428, `trustHosts` in
+  `bootstrap/app.php`; off in tests and with `APP_ENV=local`). A domain move: change APP_URL first.
+  The new-password link is always on APP_URL. `TrustedHostTest`.
 - Every limit that counts addresses uses `ClientNetwork::of($request->ip())`, so an IPv6 /64 is one
   visitor. Never `->by($request->ip())`, and no bare `throttle:30,1` on a page guests can open.
 

@@ -112,11 +112,13 @@ function megabytes(bytes: number): string {
             <Panel title="Install it" class="lg:col-span-2">
                 <ol class="list-decimal space-y-3 pl-5 text-sm">
                     <li>
-                        <strong>Run the installer.</strong> ProjectTrucks isn't
-                        code-signed yet, so Windows SmartScreen may say
-                        <em>"Windows protected your PC"</em>: click
-                        <strong>More info</strong>, then
-                        <strong>Run anyway</strong>.
+                        <strong>Run the installer.</strong> The .exe is signed
+                        by PunterDigital Limited. Windows SmartScreen may still
+                        warn you about a new version. If it does, click
+                        <strong>More info</strong> and check the publisher.
+                        Click <strong>Run anyway</strong> only if it says
+                        PunterDigital Limited. If it says anything else, don't
+                        run the file.
                     </li>
                     <li>
                         <strong>Open ProjectTrucks</strong> and go to

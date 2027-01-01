@@ -8,6 +8,7 @@ use App\Auth\SteamProvider;
 use App\Models\User;
 use App\Support\ClientNetwork;
 use App\Support\PublicLimits;
+use App\Support\Seo;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Authenticated;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -102,7 +103,8 @@ class AppServiceProvider extends ServiceProvider
 
         ResetPassword::toMailUsing(function (object $notifiable, string $token): MailMessage {
             /** @var User $notifiable */
-            $url = url(route('password.reset', [
+            // On APP_URL, whatever address the request came in on (#7428).
+            $url = Seo::url(route('password.reset', [
                 'token' => $token,
                 'email' => $notifiable->getEmailForPasswordReset(),
             ], false));
