@@ -20,6 +20,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -190,18 +191,25 @@ class CompanyEventController extends Controller
         $data = $request->validate(['status' => ['required', Rule::enum(RsvpStatus::class)]]);
         $status = RsvpStatus::from($data['status']);
 
-        if ($event->isCancelled() || $event->isOver()) {
-            return $this->refuse(__('This event is no longer taking answers.'));
-        }
+        // One answer at a time per event (#7440): two drivers can't both take the last place.
+        $refusal = DB::transaction(function () use ($event, $viewer, $status): ?string {
+            $event = CompanyEvent::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
 
-        $current = $event->rsvps()->where('user_id', $viewer->id)->first();
-        if ($status === RsvpStatus::Going && $current?->status !== RsvpStatus::Going && $event->isFull()) {
-            return $this->refuse(__('This event is full.'));
-        }
+            if ($event->isCancelled() || $event->isOver()) {
+                return __('This event is no longer taking answers.');
+            }
 
-        $event->rsvps()->updateOrCreate(['user_id' => $viewer->id], ['status' => $status]);
+            $current = $event->rsvps()->where('user_id', $viewer->id)->first();
+            if ($status === RsvpStatus::Going && $current?->status !== RsvpStatus::Going && $event->isFull()) {
+                return __('This event is full.');
+            }
 
-        return back();
+            $event->rsvps()->updateOrCreate(['user_id' => $viewer->id], ['status' => $status]);
+
+            return null;
+        });
+
+        return $refusal === null ? back() : $this->refuse($refusal);
     }
 
     public function calendar(CompanyEvent $event): HttpResponse

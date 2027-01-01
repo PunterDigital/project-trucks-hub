@@ -488,7 +488,8 @@ without a full build.
 - "Upcoming" = not cancelled and starting less than `UPCOMING_GRACE_HOURS` (3) ago. Answers
   close then, and on cancel. Every company is public, so every event is; members answer, and
   with `open` any signed-in driver can (`CompanyEvent::canAnswer`). A full event refuses new
-  "going" answers (maybe still works).
+  "going" answers (maybe still works); the answer is counted and stored under a lock on the event
+  row (#7440).
 - Times: the form's `datetime-local` is the browser's local time; a hidden `starts_at` input
   sends it as UTC ISO. Pages format with `formatEventTime` (viewer's zone). Create and changed
   start times must be in the future; an unchanged past one can still be edited.
