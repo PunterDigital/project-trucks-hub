@@ -80,8 +80,8 @@ class MailThemeTest extends TestCase
         $this->assertSame('Set a new password for Project Trucks', $email->getSubject());
         $this->assertBranded($email);
         $text = (string) $email->getTextBody();
-        // Same link as Laravel's own ResetPassword mail (Fortify's reset page).
-        $this->assertStringContainsString(url('/reset-password/tok123').'?email=reset%40example.com', $text);
+        // Fortify's reset page, on APP_URL and not on the address of the request (#7428).
+        $this->assertStringContainsString('https://hub.example.test/reset-password/tok123?email=reset%40example.com', $text);
         $this->assertStringContainsString('This link works for 60 minutes.', $text);
     }
 
