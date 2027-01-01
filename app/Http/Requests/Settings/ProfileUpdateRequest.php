@@ -37,6 +37,7 @@ class ProfileUpdateRequest extends FormRequest
             ...$this->profileRules($this->user()->id),
             'profile_private' => ['sometimes', 'boolean'],
             'show_on_map' => ['sometimes', 'boolean'],
+            'show_steam_profile' => ['sometimes', 'boolean'],
             // A new email address can reset the password, so it needs the current one (#7430).
             // Without a password, ProfileController asks for a recent confirmation instead.
             ...$this->changesEmail() && $this->user()->hasPassword()

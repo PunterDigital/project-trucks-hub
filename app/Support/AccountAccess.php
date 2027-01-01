@@ -33,6 +33,7 @@ final class AccountAccess
             if (! $user->hasVerifiedEmail()) {
                 $user->forceFill([
                     'steam_id' => null,
+                    'show_steam_profile' => false,
                     'two_factor_secret' => null,
                     'two_factor_recovery_codes' => null,
                     'two_factor_confirmed_at' => null,

@@ -78,6 +78,10 @@ defineProps<{
             />
             <InputError :message="errors.email" />
         </div>
+        <p class="text-xs text-muted-foreground">
+            Your Steam profile isn't shown on your driver page unless you turn
+            that on under Settings → Profile.
+        </p>
         <Button type="submit" class="w-full" :disabled="processing">
             <Spinner v-if="processing" />
             Create account

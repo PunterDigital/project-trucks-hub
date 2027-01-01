@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { ExternalLink } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import SteamIcon from '@/components/hub/SteamIcon.vue';
 import { Button } from '@/components/ui/button';
 import { edit } from '@/routes/connections';
+import { edit as editProfile } from '@/routes/profile';
 import { destroy, redirect } from '@/routes/steam';
 
 defineOptions({
@@ -36,7 +37,7 @@ function unlink() {
         <Heading
             variant="small"
             title="Steam"
-            description="Sign in with Steam and show your Steam profile on your driver page"
+            description="Sign in with Steam"
         />
 
         <div class="flex items-center gap-3 rounded-xl border p-4">
@@ -76,5 +77,13 @@ function unlink() {
                 >Steam sign-in is switched off on this server.</span
             >
         </div>
+
+        <p v-if="steam" class="text-sm text-muted-foreground">
+            Your driver page links to your Steam profile only if you turn on
+            "Show my Steam profile" under
+            <Link :href="editProfile()" class="underline underline-offset-4"
+                >Settings → Profile</Link
+            >.
+        </p>
     </div>
 </template>
