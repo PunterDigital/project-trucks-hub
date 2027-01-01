@@ -230,8 +230,8 @@ const emailChanged = computed(
                     >
                     <span class="block text-xs text-muted-foreground">
                         Your driver page links to your Steam profile for
-                        everyone who can see the page. Off: other drivers
-                        and visitors don't see your Steam account.
+                        everyone who can see the page. Off: other drivers and
+                        visitors don't see your Steam account.
                     </span>
                 </span>
             </label>
