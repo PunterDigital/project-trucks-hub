@@ -17,7 +17,7 @@ defineOptions({
         <p class="text-sm text-muted-foreground">Last updated {{ updated }}</p>
 
         <p>
-            ProjectTrucks Hub is a free hobby site run by PunterDigital for
+            ProjectTrucks Hub is a free hobby site run by Shay Punter for
             drivers who use the ProjectTrucks desktop app. By creating an
             account or linking the app you agree to these terms. They're short
             on purpose.

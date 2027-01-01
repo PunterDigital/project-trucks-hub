@@ -20,7 +20,7 @@ defineOptions({
         <p>
             ProjectTrucks Hub is where drivers using the ProjectTrucks desktop
             app share their Euro Truck Simulator 2 and American Truck Simulator
-            jobs. It's a free hobby project run by PunterDigital. This page says
+            jobs. It's a free hobby project run by Shay Punter. This page says
             what we keep, who can see it, and how to get it or delete it.
         </p>
 

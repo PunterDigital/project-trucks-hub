@@ -36,3 +36,7 @@ Schedule::command('hub:prune')->dailyAt('00:25')->withoutOverlapping();
 
 // Password links that expired (#7456): each row holds an email address.
 Schedule::command('auth:clear-resets')->dailyAt('00:35')->withoutOverlapping();
+
+// Background jobs that failed over 30 days ago (#8843): one can hold an email address, and it can
+// still be tried again until then.
+Schedule::command('queue:prune-failed --hours=720')->dailyAt('00:45')->withoutOverlapping();

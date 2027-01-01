@@ -13,6 +13,8 @@ use App\Models\FailedJob;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -156,5 +158,30 @@ class QueuePageTest extends TestCase
         $this->assertSame(1, DB::table('jobs')->count());
         $log = AdminAuditLog::query()->where('action', 'queue.job_forgotten')->firstOrFail();
         $this->assertSame(QueueProbeJob::class, $log->target_label);
+    }
+
+    /** #8843: runs the command as it is scheduled, so its number of hours is checked too. */
+    public function test_the_daily_clean_up_deletes_jobs_that_failed_over_30_days_ago(): void
+    {
+        $now = CarbonImmutable::now();
+        $this->travelTo($now->subDays(30)->subMinute());
+        QueueProbeJob::dispatch(fail: true)->onConnection('database');
+        $this->work();
+        $old = FailedJob::query()->sole();
+
+        $this->travelTo($now->subDays(30)->addMinute());
+        QueueProbeJob::dispatch(fail: true)->onConnection('database');
+        $this->work();
+        $newer = FailedJob::query()->whereKeyNot($old->id)->sole();
+        $this->travelTo($now);
+
+        $task = collect($this->app->make(Schedule::class)->events())
+            ->sole(fn (Event $event): bool => str_contains((string) $event->command, 'queue:prune-failed'));
+        $this->assertSame('45 0 * * *', $task->expression);
+        $this->assertSame([], $task->environments);
+        $this->artisan(substr((string) $task->command, (int) strpos((string) $task->command, 'queue:prune-failed')))->assertSuccessful();
+
+        $this->assertModelMissing($old);
+        $this->assertModelExists($newer);
     }
 }
