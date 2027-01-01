@@ -42,6 +42,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property bool $profile_private
  * @property bool $is_staff
  * @property bool $show_on_map
+ * @property bool $show_steam_profile
  * @property int $level
  * @property float $earned_km counted km incl. while suspended (Progress::refresh, #5734)
  * @property int $earned_jobs
@@ -62,7 +63,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property-read CompanyMember|null $membership
  * @property-read LiveStatus|null $liveStatus
  */
-#[Fillable(['name', 'email', 'password', 'username', 'profile_private', 'show_on_map'])]
+#[Fillable(['name', 'email', 'password', 'username', 'profile_private', 'show_on_map', 'show_steam_profile'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser, MustVerifyEmail, PasskeyUser
 {
@@ -84,6 +85,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
             'profile_private' => 'boolean',
             'is_staff' => 'boolean',
             'show_on_map' => 'boolean',
+            'show_steam_profile' => 'boolean',
             'earned_km' => 'float',
             'earned_jobs' => 'integer',
             'suspended_at' => 'datetime',
@@ -169,6 +171,14 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
     public function avatar(): ?string
     {
         return ImageStore::url($this->avatar_path) ?? $this->avatar_url;
+    }
+
+    /** The Steam profile for the driver page (#7458): only while "Show my Steam profile" is on. */
+    public function publicSteamUrl(): ?string
+    {
+        return $this->show_steam_profile && $this->steam_id !== null
+            ? 'https://steamcommunity.com/profiles/'.$this->steam_id
+            : null;
     }
 
     public function getRouteKeyName(): string

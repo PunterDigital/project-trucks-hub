@@ -126,6 +126,10 @@ without a full build.
   can't follow a redirect to another site). A new email needs `current_password`, or a recent
   confirmation without a password. `SecurityNotice` tells the driver (Steam) or the old, confirmed
   address (email); it has no off switch, unlike `HubNotice`.
+- Steam profile link (#7458): `users.show_steam_profile`, off for everyone until they switch it on
+  (Settings → Profile, only shown with Steam linked); unlinking Steam switches it off again. Pages
+  take it from `User::publicSteamUrl()`, never from `steam_id`. Drivers with Steam linked got one
+  bell notice from the migration. Tests: `SteamProfileTest`.
 - `config/sanctum.php` `stateful` is empty on purpose: the API is bearer-token only.
 - Privacy (#4641): `/privacy` + `/terms` (`LegalController`, bump `UPDATED` when the wording
   changes; contact = `HUB_CONTACT_EMAIL`, else the GitHub repo). Keep `legal/Privacy.vue` in step

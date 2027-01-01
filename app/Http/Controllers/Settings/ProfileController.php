@@ -31,6 +31,8 @@ class ProfileController extends Controller
             'status' => $request->session()->get('status'),
             'hasPassword' => $request->user()->hasPassword(),
             'showOnMap' => (bool) $request->user()->show_on_map,
+            // The switch shows once a Steam account is linked (#7458).
+            'showSteamProfile' => $request->user()->steam_id === null ? null : $request->user()->show_steam_profile,
             'ownedCompany' => $this->ownedCompany($request->user()),
         ]);
     }

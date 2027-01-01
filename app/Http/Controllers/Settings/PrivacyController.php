@@ -117,6 +117,7 @@ class PrivacyController extends Controller
                 'profile_private' => $user->profile_private,
                 'show_on_map' => (bool) $user->show_on_map,
                 'steam_id' => $user->steam_id,
+                'show_steam_profile' => $user->show_steam_profile,
                 'avatar_url' => $user->avatar_url,
                 // An uploaded picture (#4644), as the address it is served from.
                 'uploaded_avatar' => $user->avatar_path === null ? null : url(ImageStore::url($user->avatar_path)),

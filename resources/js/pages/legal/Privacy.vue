@@ -147,6 +147,10 @@ defineOptions({
                 Hub then stops storing your position at all.
             </li>
             <li>
+                Your Steam profile link shows on your driver page only if you
+                turn on 'Show my Steam profile'.
+            </li>
+            <li>
                 Your email address is never shown to anyone. Staff only use it
                 to run the site.
             </li>
