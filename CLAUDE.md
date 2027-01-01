@@ -280,8 +280,8 @@ without a full build.
   `hub:prune` (00:25) runs all three without auditing, plus (#5734) deleting **read** bell
   notices created over 90 days ago (`Housekeeping::pruneReadNotifications`; unread ones stay)
   and (#7445) link-preview images drawn over 7 days ago, and (#7456) staff log entries over 2 years
-  old and linked apps that haven't connected for 180 days. `auth:clear-resets` and
-  `queue:prune-failed` (30 days) are scheduled next to it.
+  old and linked apps that haven't connected for 180 days. `auth:clear-resets`
+  is scheduled next to it.
 - Tests: `StoragePageTest` (fake public disk, temp folders for log and folder-size checks).
 - System → Data usage (`DataUsage`, slug `data-usage`): `App\Http\Middleware\RecordApiUsage`
   wraps the whole `/api/v1` group and adds each request to the hour's `api_usage_stats` row
