@@ -198,7 +198,11 @@ without a full build.
   `/{record:id}` plus `$recordRouteKeyName = 'id'`. Without the `:id` in the route, Filament's
   own links used the username while the page looked up an id (404; E2E caught it).
 - Every staff action goes through `App\Admin\Audit::record()` into `admin_audit_log`
-  (read-only resource "Audit log"). New admin actions must call it.
+  (read-only resource "Audit log"). New admin actions must call it. It stores names, never email
+  addresses. `App\Admin\StaffLog` (#7456): deleting an account leaves only its number in the log.
+  A new action that puts a driver's name in `before`/`after` also stores their id and gets a line
+  in `StaffLog::changes()`. `hub:clean-staff-log` counts older entries that still name a deleted
+  account, and changes them only with `--apply`. Entries go after 2 years.
 - Resources live in `app/Filament/Resources/<Name>/`; `deliveries` is the "Jobs" resource
   (slug `jobs`). Hidden: use `getAttribute('hidden')`, as in the model.
 
@@ -275,7 +279,9 @@ without a full build.
   `daily` channel's rotated files go). Page buttons write `housekeeping.*` audit rows;
   `hub:prune` (00:25) runs all three without auditing, plus (#5734) deleting **read** bell
   notices created over 90 days ago (`Housekeeping::pruneReadNotifications`; unread ones stay)
-  and (#7445) link-preview images drawn over 7 days ago.
+  and (#7445) link-preview images drawn over 7 days ago, and (#7456) staff log entries over 2 years
+  old and linked apps that haven't connected for 180 days. `auth:clear-resets` and
+  `queue:prune-failed` (30 days) are scheduled next to it.
 - Tests: `StoragePageTest` (fake public disk, temp folders for log and folder-size checks).
 - System → Data usage (`DataUsage`, slug `data-usage`): `App\Http\Middleware\RecordApiUsage`
   wraps the whole `/api/v1` group and adds each request to the hour's `api_usage_stats` row

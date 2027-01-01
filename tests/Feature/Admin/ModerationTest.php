@@ -478,11 +478,9 @@ class ModerationTest extends TestCase
         $this->assertTrue($driver->refresh()->isSuspended());
         $log = AdminAuditLog::query()->where('action', 'user.suspended')->firstOrFail();
         $this->assertLessThanOrEqual(255, mb_strlen((string) $log->target_label));
-        $this->assertStringEndsWith('(long@example.com)', (string) $log->target_label);
+        $this->assertStringNotContainsString('long@example.com', (string) $log->target_label);
         $this->assertSame(255, mb_strlen((string) $log->staff_name));
 
-        // The address alone can fill the column.
-        $driver->forceFill(['email' => str_repeat('a', 243).'@example.com'])->save();
         Moderation::liftSuspension($driver, 'Sorted', $staff);
         $log = AdminAuditLog::query()->where('action', 'user.suspension_lifted')->firstOrFail();
         $this->assertSame(255, mb_strlen((string) $log->target_label));

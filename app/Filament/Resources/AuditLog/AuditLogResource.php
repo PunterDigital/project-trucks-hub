@@ -13,8 +13,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * The admin audit log (#4664): every staff action, read-only. Nothing in the app edits or
- * deletes a row.
+ * The admin audit log (#4664): every staff action of the last two years, read-only.
  */
 class AuditLogResource extends Resource
 {

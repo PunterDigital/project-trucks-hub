@@ -2,11 +2,13 @@
 
 namespace App\Admin;
 
+use App\Models\AdminAuditLog;
 use App\Models\DeviceAuthorization;
 use App\Models\LiveStatus;
 use App\Support\LinkPreview;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Clearing out data nobody needs any more (#4667). Staff run each from the admin Storage page
@@ -41,6 +43,31 @@ final class Housekeeping
         return DB::table('notifications')
             ->whereNotNull('read_at')
             ->where('created_at', '<', now()->subDays(self::NOTIFICATION_KEEP_DAYS))
+            ->delete();
+    }
+
+    /** Staff log entries are kept this long (#7456). The privacy page says so. */
+    public const STAFF_LOG_KEEP_YEARS = 2;
+
+    public static function pruneStaffLog(): int
+    {
+        return AdminAuditLog::query()
+            ->where('created_at', '<', now()->subYearsNoOverflow(self::STAFF_LOG_KEEP_YEARS))
+            ->delete();
+    }
+
+    /** A linked app that hasn't connected for this long is unlinked (#7456). Linked apps says so. */
+    public const IDLE_APP_DAYS = 180;
+
+    /** Apps that last connected, or were linked and never connected, too long ago. */
+    public static function unlinkIdleApps(): int
+    {
+        $cutoff = now()->subDays(self::IDLE_APP_DAYS);
+
+        return PersonalAccessToken::query()
+            ->where(fn ($q) => $q
+                ->where('last_used_at', '<', $cutoff)
+                ->orWhere(fn ($q) => $q->whereNull('last_used_at')->where('created_at', '<', $cutoff)))
             ->delete();
     }
 

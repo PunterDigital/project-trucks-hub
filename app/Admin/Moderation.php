@@ -209,6 +209,7 @@ class Moderation
             CompanyRoster::remove($member, $staff);
             Audit::record('company.member_removed', $member->company, [
                 'member' => $member->user->name,
+                'member_id' => $member->user_id,
                 'role' => $member->role->value,
             ], ['member' => null, 'reason' => $reason], $staff);
         });
@@ -266,6 +267,11 @@ class Moderation
             Audit::record('report.resolved', $report, ['status' => Report::OPEN], [
                 'status' => Report::RESOLVED,
                 'item' => $report->typeLabel().': '.$report->itemLabel(),
+                'driver_id' => match (true) {
+                    $report->reportable instanceof User => $report->reportable->id,
+                    $report->reportable instanceof Delivery => $report->reportable->user_id,
+                    default => null,
+                },
                 'note' => $note,
             ], $staff);
         });

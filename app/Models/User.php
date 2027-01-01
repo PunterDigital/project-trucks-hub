@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Achievements\Progress;
 use App\Achievements\TopTenWeeks;
+use App\Admin\StaffLog;
 use App\Enums\NoticeType;
 use App\Http\Controllers\SitemapController;
 use App\Support\CompanyRoster;
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -134,6 +136,13 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
         static::deleting(function (User $user) {
             $user->tokens()->delete();
             $user->notifications()->delete();
+            // No foreign key on either (#7456): a reset link that wasn't used, and signed-in browsers.
+            DB::table((string) config('auth.passwords.users.table', 'password_reset_tokens'))->where('email', $user->email)->delete();
+            if (config('session.driver') === 'database') {
+                DB::table((string) config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+            }
+            // While `staff_id` still points here: only the account's number stays in the staff log.
+            StaffLog::forget($user);
             // Before `created_by` is nulled: a deleted account's company links stop working (#7475).
             CompanyRoster::revokeAllInvitesOf($user);
             ImageStore::delete($user->avatar_path);

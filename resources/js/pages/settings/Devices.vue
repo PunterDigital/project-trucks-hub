@@ -19,6 +19,7 @@ defineProps<{
         last_used_at: string | null;
     }[];
     jobsSynced: number;
+    idleDays: number;
 }>();
 
 function unlink(id: number, name: string) {
@@ -73,5 +74,10 @@ function unlink(id: number, name: string) {
                 >
             </li>
         </ul>
+
+        <p class="text-sm text-muted-foreground">
+            An app that hasn't connected for {{ idleDays }} days is unlinked.
+            You can link it again at any time.
+        </p>
     </div>
 </template>
