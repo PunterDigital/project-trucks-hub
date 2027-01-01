@@ -43,6 +43,8 @@ class Moderation
             // Linked apps stop syncing at once, and the driver drops off the map and "on the road".
             $user->tokens()->delete();
             $user->liveStatus()->delete();
+            // Nobody joins a company through a suspended driver's link (#8326).
+            $invites = CompanyRoster::revokeAllInvitesOf($user);
             // Database sessions: sign them out everywhere now, not only on their next request.
             if (config('session.driver') === 'database') {
                 DB::table((string) config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
@@ -52,6 +54,7 @@ class Moderation
                 'suspended' => true,
                 'reason' => $reason,
                 'linked_apps_revoked' => $tokens,
+                'invite_links_revoked' => $invites,
             ], $staff);
         });
     }
