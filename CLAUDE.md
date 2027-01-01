@@ -341,12 +341,17 @@ without a full build.
   job shows only to its driver (job page, profile list, feeds, company page, link previews) and
   counts nowhere. Approved jobs show and count even with the app's flag. Discord posts only
   cleared jobs; one approved later isn't posted.
-- Deleted jobs (#7468): `Delivery`'s `deleting` event (and `JobDecisions::rememberAll()` for the
-  mass delete in Settings → Privacy) keeps a `job_decisions` row for a job that was rejected,
-  hidden by staff or Hub-flagged: driver, `client_id`, the decision, a fingerprint (cities, cargo,
-  2-minute completion time). `JobSyncController` gives a returning id its decision back and holds
-  a look-alike under another id for review. Approvals aren't kept. Rows go with the account. A new
-  mass delete of a driver's jobs must call `rememberAll()` first.
+- Deleted jobs (#7468, #8334): `Delivery`'s `deleting` event (and `JobDecisions::rememberAll()` for
+  the mass delete in Settings → Privacy) keeps a `job_decisions` row for every job: driver,
+  `client_id` and the company it was driven for. A job that was rejected, hidden by staff or
+  Hub-flagged also keeps the decision and a fingerprint (cities, cargo, 2-minute completion time);
+  `fingerprint` is null on the others, so they never hold a look-alike. `JobSyncController` gives a
+  returning id its company and decision back and holds a look-alike of a turned-down job under
+  another id for review. Approvals aren't kept. Rows go with the account. `company_known` is false
+  on rows from before Jan 2027. A new mass delete of a driver's jobs must call `rememberAll()` first.
+- A sync reads those rows once per batch through `App\Sync\BatchDecisions` (#8325), which also keeps
+  the jobs the batch itself stored. Anything new it needs per job belongs in its constructor, not in
+  the loop (`JobDecisionsTest::test_a_batch_reads_the_records_once`).
 - Driver's view: `JobStatusBadge` "Pending review" / "Rejected"; the job page says why
   (`review_reasons`, `Delivery::REVIEW_TIME` "Reviews usually take no more than 12 hours.") or
   shows the rejection note. Summaries carry `review` instead of the old `flagged`.
@@ -822,14 +827,14 @@ database, so a spec can't count on what an earlier file did. One part here: `npm
   joining and invite links refuse that driver until a manager accepts their application or
   clicks "Let back in" (edit page `#removals`). Leaving by yourself writes no row. A new way
   into a company must check `CompanyRoster::wasRemoved()`.
+- An owner can't delete their account while others are in the company; a company with nobody else in
+  it is deleted with the account (#7443, `ProfileController::destroy`). Companies that lost their
+  owner before that: admin → Companies, filter "Without an owner", action "Choose a new owner".
 - E2E (`invites.spec.ts`): Ivy Invite owns Invite Only Freight (closed); Ian Invitee joins
   with a single-use link, Gwen Guest signs in from the invite page. Revoke uses `confirm()`:
   `page.once('dialog', d => d.accept())`.
 
 ## Application questions (#5222)
-- An owner can't delete their account while others are in the company; a company with nobody else in
-  it is deleted with the account (#7443, `ProfileController::destroy`). Companies that lost their
-  owner before that: admin → Companies, filter "Without an owner", action "Choose a new owner".
 
 - `companies.application_questions` (JSON list, null = none) and
   `company_applications.answers` (JSON snapshot). `App\Support\ApplicationQuestions`: `for()`

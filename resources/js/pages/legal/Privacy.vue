@@ -223,11 +223,17 @@ defineOptions({
             synced jobs and keep your account. Deleting your account (Settings →
             Profile) removes your profile, jobs, live status, linked apps,
             company memberships, applications, kudos, comments and follows
-            straight away. Deleting a job also removes the kudos and comments on
-            it. If staff rejected or hid a job, or our checks flagged it, we
-            keep a short record of that after you delete the job, so it can't be
-            sent again to get around the decision. That record goes when you
-            delete your account.
+            straight away. If you own a company, hand it over or delete it
+            first; a company with nobody else in it is deleted with your
+            account.
+        </p>
+        <p>
+            Deleting a job also removes the kudos and comments on it. We keep
+            the job's number and the company you drove it for, so that a job
+            that is sent again stays with that company. If staff rejected or hid
+            the job, or our checks flagged it, we keep a short record of that
+            too, so it can't be sent again to get around the decision. Both go
+            when you delete your account.
         </p>
 
         <h2>Questions</h2>
