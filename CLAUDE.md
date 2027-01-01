@@ -969,13 +969,19 @@ database, so a spec can't count on what an earlier file did. One part here: `npm
 - `App\Http\Middleware\SecurityHeaders`, prepended globally (`bootstrap/app.php`), so pages,
   API, media, feeds and error pages all get: HSTS `max-age=31536000` (no preload; sent on every
   response because Cloudflare sits in front and browsers ignore it over http), CSP
-  `frame-ancestors 'none'; base-uri 'self'; object-src 'none'` (no full CSP: Filament/Livewire,
-  Leaflet and inline styles would need nonces), nosniff, Referrer-Policy
+  `frame-ancestors 'none'; base-uri 'self'; object-src 'none'` (styles aren't limited), nosniff, Referrer-Policy
   `strict-origin-when-cross-origin`, Permissions-Policy (camera, microphone, geolocation,
   payment, usb off; passkeys untouched). No X-Frame-Options from the app: Forge's nginx sends
   SAMEORIGIN, and nosniff shows twice (nginx + app, same value). Only Chromium-known features in
   Permissions-Policy: an unknown one is a console error, and every E2E spec fails on those.
-- `SecurityHeadersTest`, `security-headers.spec.ts`.
+- Script policy (#7437), `Content-Security-Policy-Report-Only` on HTML answers only, so it blocks
+  nothing yet: `script-src 'self' 'nonce-…'`, and `'unsafe-eval'` too under `/admin` (Livewire and
+  Alpine). `Vite::useCspNonce()` makes a new nonce per request; Vite, Livewire and Filament put it
+  on their tags, an inline `<script>` in Blade needs `nonce="{{ Vite::cspNonce() }}"`. Data
+  blocks (`application/json`, `ld+json`) need none. No header while the Vite dev server runs.
+  Nothing collects reports (that needs an open endpoint or an outside service). Instead
+  `fixtures.ts` turns each violation into a console error, so every E2E spec fails on one.
+- `SecurityHeadersTest`, `security-headers.spec.ts`, `script-policy.spec.ts`.
 
 ## Behind Cloudflare (#5703)
 
