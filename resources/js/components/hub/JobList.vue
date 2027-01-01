@@ -80,7 +80,10 @@ withDefaults(
                 />
                 <div class="text-right tabular-nums">
                     <div>{{ formatKm(job.distance_km) }}</div>
-                    <div class="text-muted-foreground">
+                    <div
+                        class="text-muted-foreground"
+                        data-test="job-row-income"
+                    >
                         {{ formatMoney(job.income) }}
                     </div>
                 </div>

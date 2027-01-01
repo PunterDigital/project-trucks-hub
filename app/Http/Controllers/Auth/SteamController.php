@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Concerns\ProfileValidationRules;
+use App\Enums\SecurityEventType;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Notifications\SecurityNotice;
 use App\Support\PasswordConfirmation;
+use App\Support\SecurityLog;
 use App\Support\TextInput;
 use App\Support\Usernames;
 use Illuminate\Auth\Events\Registered;
@@ -116,6 +118,7 @@ class SteamController extends Controller
                 'steam_id' => $steamId,
                 'avatar_url' => $current->avatar_url ?? $steam->getAvatar(),
             ])->save();
+            SecurityLog::record(SecurityEventType::SteamLinked, $current);
             $current->notify(SecurityNotice::steamLinked());
 
             Inertia::flash('toast', ['type' => 'success', 'message' => __('Steam account linked.')]);
@@ -271,6 +274,7 @@ class SteamController extends Controller
 
         // Another Steam account linked later isn't shown by this one's choice (#7458).
         $user->forceFill(['steam_id' => null, 'show_steam_profile' => false])->save();
+        SecurityLog::record(SecurityEventType::SteamUnlinked, $user);
         $user->notify(SecurityNotice::steamUnlinked());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Steam account unlinked.')]);

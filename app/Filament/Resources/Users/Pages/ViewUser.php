@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Pages;
 
+use App\Admin\Audit;
 use App\Admin\Moderation;
 use App\Filament\ModerationAction;
 use App\Filament\Resources\Users\UserResource;
@@ -12,6 +13,14 @@ use Filament\Support\Icons\Heroicon;
 class ViewUser extends ViewRecord
 {
     protected static string $resource = UserResource::class;
+
+    /** This page shows the email address, so opening it is an entry in the staff log (#7448). */
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        Audit::record('user.viewed', $this->getRecord());
+    }
 
     protected function getHeaderActions(): array
     {

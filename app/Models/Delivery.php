@@ -312,7 +312,8 @@ class Delivery extends Model
             'dest_city' => $this->dest_city,
             'cargo_name' => $this->cargo_name,
             'cargo_mass_kg' => $this->cargo_mass_kg,
-            'income' => $this->effectiveIncome(),
+            // Nothing is paid for a cancelled job (#8911); the totals leave it out as well.
+            'income' => $this->status === DeliveryStatus::Cancelled ? null : $this->effectiveIncome(),
             'distance_km' => $this->distance_km,
             'truck' => $this->truckName(),
             'status' => $this->status->value,

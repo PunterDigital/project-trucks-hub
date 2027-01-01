@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\CompanyRole;
+use App\Enums\DeliveryStatus;
 use App\Enums\PostStatus;
 use App\Enums\Recruitment;
 use App\Models\Company;
@@ -725,6 +726,25 @@ class E2ESeeder extends Seeder
             'username' => 'hal-history',
             'password' => $password,
         ])->forceFill(['email_verified_at' => now(), 'password_set_at' => now(), 'created_at' => now()->subYear()])->save();
+
+        // A cancelled job has no income (#8911): public.spec.ts looks at Cleo's only job.
+        $cleo = User::query()->create([
+            'name' => 'Cleo Cancels',
+            'email' => 'cleo-cancels@example.com',
+            'username' => 'cleo-cancels',
+            'password' => $password,
+        ]);
+        $cleo->forceFill(['email_verified_at' => now(), 'password_set_at' => now(), 'created_at' => now()->subYear()])->save();
+        Delivery::factory()->for($cleo)->create([
+            'source_city' => 'Porto',
+            'dest_city' => 'Vigo',
+            'cargo_name' => 'Corks',
+            'income' => 9_999,
+            'cancel_penalty' => 1_200,
+            'status' => DeliveryStatus::Cancelled,
+            'started_at' => now()->subDays(40)->subHours(3),
+            'completed_at' => now()->subDays(40),
+        ]);
 
         // Levels and achievements (#4645) for everything seeded above, silently, as on deploy.
         Artisan::call('hub:progress');

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Auth\VerifyPasskey;
 use App\Http\Controllers\Auth\SteamController;
 use App\Http\Responses\NeutralPasswordResetLinkResponse;
 use App\Http\Responses\NeutralPasswordResetResponse;
@@ -22,6 +23,7 @@ use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Passkeys\Actions\VerifyPasskey as PackageVerifyPasskey;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -38,6 +40,8 @@ class FortifyServiceProvider extends ServiceProvider
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, NeutralPasswordResetLinkResponse::class);
         // Nor does choosing a new password with a link that doesn't work (#7428).
         $this->app->bind(FailedPasswordResetResponse::class, NeutralPasswordResetResponse::class);
+        // Records a refused passkey sign-in (#7448).
+        $this->app->bind(PackageVerifyPasskey::class, VerifyPasskey::class);
     }
 
     /**

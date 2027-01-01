@@ -106,6 +106,11 @@ defineOptions({
                 members, with your name unless your profile is private.
             </li>
             <li>
+                To protect accounts, we record sign-ins, failed sign-ins and
+                changes to your account with your IP address, and delete them
+                after 90 days.
+            </li>
+            <li>
                 <strong>Server logs:</strong> errors and requests, which can
                 include your IP address, kept for a short time to keep the site
                 running.

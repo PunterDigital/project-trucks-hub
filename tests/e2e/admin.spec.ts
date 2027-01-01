@@ -94,9 +94,17 @@ test('staff open the panel from the user menu and every resource', async ({
     await page.getByRole('link', { name: 'Users' }).first().click();
     await expect(page).toHaveURL(/\/admin\/users$/);
     // The list is paginated, newest first: newer seeded drivers push Olga off page one.
-    await page.goto('/admin/users?search=olga');
-    await expect(page.getByText('olga@example.com')).toBeVisible();
+    // Searching by email works, but only her own page shows the address (#7448).
+    await page.goto('/admin/users?search=olga@example.com');
+    await expect(
+        page.getByRole('link', { name: /^Olga/ }).first(),
+    ).toBeVisible();
+    // The rows only: a chip above them repeats what was searched for.
+    await expect(
+        page.locator('.fi-ta-row').getByText('olga@example.com'),
+    ).toHaveCount(0);
     await page.getByRole('link', { name: /^Olga/ }).first().click();
+    await expect(page.getByText('olga@example.com')).toBeVisible();
     await expect(page).toHaveURL(/\/admin\/users\/\d+$/);
     await expect(page.getByText('Nordic Haulage').first()).toBeVisible();
     // Filament's confirmation is an alertdialog; a click before Livewire has loaded opens

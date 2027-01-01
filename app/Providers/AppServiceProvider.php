@@ -8,6 +8,7 @@ use App\Auth\SteamProvider;
 use App\Models\User;
 use App\Support\ClientNetwork;
 use App\Support\PublicLimits;
+use App\Support\SecurityLog;
 use App\Support\Seo;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Authenticated;
@@ -67,6 +68,9 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Authenticated::class, function (Authenticated $event): void {
             configureScope(fn (Scope $scope) => $scope->setUser(['id' => $event->user->getAuthIdentifier()]));
         });
+
+        // Sign-ins, failed sign-ins and account changes (#7448).
+        Event::subscribe(SecurityLog::class);
 
         // Scheduler status for the admin panel (#4666): a heartbeat each time cron starts
         // `schedule:run`, and each scheduled task's last run.

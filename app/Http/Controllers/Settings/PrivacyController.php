@@ -17,6 +17,7 @@ use App\Models\DeliveryKudos;
 use App\Models\EventRsvp;
 use App\Models\JobDecision;
 use App\Models\Report;
+use App\Models\SecurityEvent;
 use App\Models\User;
 use App\Support\ImageStore;
 use App\Support\LinkPreview;
@@ -127,6 +128,17 @@ class PrivacyController extends Controller
                 'suspension_reason' => $user->suspension_reason,
             ],
             'sessions' => self::sessions($user),
+            // Sign-ins, failed sign-ins and account changes of the last 90 days (#7448).
+            'security_events' => SecurityEvent::query()
+                ->where('user_id', $user->id)
+                ->orderBy('id')
+                ->get()
+                ->map(fn (SecurityEvent $e) => [
+                    'event' => $e->event->value,
+                    'ip_address' => $e->ip_address,
+                    'created_at' => $e->created_at->toIso8601String(),
+                ])
+                ->all(),
             'company' => $user->membership === null ? null : [
                 'name' => $user->membership->company->name,
                 'slug' => $user->membership->company->slug,

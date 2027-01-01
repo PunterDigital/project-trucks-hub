@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\SecurityEventType;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\SecurityLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -29,6 +31,7 @@ class MeController extends Controller
     public function destroyToken(Request $request): Response
     {
         $request->user()->currentAccessToken()->delete();
+        SecurityLog::record(SecurityEventType::AppUnlinked, $request->user());
 
         return response()->noContent();
     }
