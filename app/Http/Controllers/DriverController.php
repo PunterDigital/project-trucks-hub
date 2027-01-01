@@ -103,7 +103,7 @@ class DriverController extends Controller
                 // Company rank (#5223) on the company line; `rank` is the personal level rank.
                 'company_rank' => $driver->membership?->rank?->summary(),
                 'member_since' => $driver->created_at?->toIso8601String(),
-                'steam_url' => $driver->steam_id ? 'https://steamcommunity.com/profiles/'.$driver->steam_id : null,
+                'steam_url' => $driver->publicSteamUrl(),
                 'private' => $driver->profile_private,
             ],
             'isOwner' => $isOwner,

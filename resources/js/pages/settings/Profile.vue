@@ -28,6 +28,8 @@ defineOptions({
 
 defineProps<{
     ownedCompany?: { name: string; slug: string; others: number } | null;
+    // null: no Steam account linked.
+    showSteamProfile?: boolean | null;
 }>();
 
 const page = usePage();
@@ -205,6 +207,31 @@ const emailChanged = computed(
                         While you drive, your truck appears on the Hub's live
                         map. Off: the Hub doesn't store your position at all.
                         Private profiles never appear either way.
+                    </span>
+                </span>
+            </label>
+
+            <label
+                v-if="typeof showSteamProfile === 'boolean'"
+                class="flex items-start gap-3 rounded-lg border p-3"
+            >
+                <input type="hidden" name="show_steam_profile" value="0" />
+                <input
+                    type="checkbox"
+                    name="show_steam_profile"
+                    value="1"
+                    :checked="showSteamProfile"
+                    class="mt-1"
+                    data-test="show-steam-profile"
+                />
+                <span>
+                    <span class="block text-sm font-medium"
+                        >Show my Steam profile</span
+                    >
+                    <span class="block text-xs text-muted-foreground">
+                        Your driver page links to your Steam profile for
+                        everyone who can see the page. Off: other drivers and
+                        visitors don't see your Steam account.
                     </span>
                 </span>
             </label>

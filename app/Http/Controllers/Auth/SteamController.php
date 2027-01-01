@@ -269,7 +269,8 @@ class SteamController extends Controller
             return $confirm;
         }
 
-        $user->forceFill(['steam_id' => null])->save();
+        // Another Steam account linked later isn't shown by this one's choice (#7458).
+        $user->forceFill(['steam_id' => null, 'show_steam_profile' => false])->save();
         $user->notify(SecurityNotice::steamUnlinked());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Steam account unlinked.')]);
