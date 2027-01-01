@@ -75,3 +75,30 @@ test('a company with only its owner in it goes with the account', async ({
     await page.goto('/companies?search=Solo');
     await expect(page.getByText('Solo Spedition')).toHaveCount(0);
 });
+
+// #7437: the next person at this computer can't read the last one's pages with Back.
+test('after signing out, Back asks to sign in instead of showing the old page', async ({
+    page,
+}) => {
+    await logIn(page, 'hal-history@example.com');
+    await page.goto('/settings/appearance');
+    // Inside the app, so the page data is in the browser's history.
+    await page
+        .getByRole('navigation', { name: 'Settings' })
+        .getByRole('link', { name: 'Profile' })
+        .click();
+    await expect(page.getByLabel('Email address')).toHaveValue(
+        'hal-history@example.com',
+    );
+    const stored = () =>
+        page.evaluate(() => JSON.stringify(window.history.state));
+    expect(await stored()).not.toContain('hal-history');
+
+    await page.locator('[data-test="sidebar-menu-button"]').click();
+    await page.locator('[data-test="logout-button"]').click();
+    await expect(page).toHaveURL(/\/$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByText('hal-history@example.com')).toHaveCount(0);
+});

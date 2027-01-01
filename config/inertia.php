@@ -25,6 +25,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | History
+    |--------------------------------------------------------------------------
+    |
+    | What pages leave in the browser's history is encrypted (#7437), and signing
+    | out throws the key away: Back then asks the server again. Every way out of
+    | an account calls Inertia::clearHistory() after it has emptied the session.
+    |
+    */
+
+    'history' => [
+        'encrypt' => true,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Pages
     |--------------------------------------------------------------------------
     |
