@@ -115,8 +115,8 @@ defineOptions({
                 profile, company or job we keep who sent it, the reason and any
                 details you wrote. Only Hub staff see reports, and the person
                 you reported isn't told who sent one. Staff actions (hiding a
-                job, suspending an account and so on) are kept in a log with the
-                staff member's name and reason.
+                job, suspending an account and so on) are kept in a log for two
+                years, with the staff member's name and reason.
             </li>
         </ul>
 
@@ -219,13 +219,19 @@ defineOptions({
         <p>
             Until you delete it. Under
             <Link :href="privacySettings()">Settings → Privacy</Link> you can
-            download everything we hold about you as a file, or delete all your
-            synced jobs and keep your account. Deleting your account (Settings →
-            Profile) removes your profile, jobs, live status, linked apps,
-            company memberships, applications, kudos, comments and follows
-            straight away. If you own a company, hand it over or delete it
-            first; a company with nobody else in it is deleted with your
-            account.
+            download what we hold about you as a file, or delete all your synced
+            jobs and keep your account. The file doesn't include the log of
+            staff actions. Deleting your account (Settings → Profile) removes
+            your profile, jobs, live status, linked apps, company memberships,
+            applications, kudos, comments and follows straight away. If you own
+            a company, hand it over or delete it first; a company with nobody
+            else in it is deleted with your account. If staff did something with
+            your account, the log entry stays for the rest of its two years with
+            your account number instead of your name.
+        </p>
+        <p>
+            An app that hasn't connected for 180 days is unlinked. You can link
+            it again at any time.
         </p>
         <p>
             Deleting a job also removes the kudos and comments on it. We keep

@@ -7,7 +7,6 @@ use App\Models\Post;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 
 /**
  * Writes the admin audit log (#4664). Every staff action goes through here, so the log page
@@ -17,9 +16,6 @@ class Audit
 {
     /** Length of the log's name columns: longer names are cut, never refused (#7424). */
     private const LABEL_LENGTH = 255;
-
-    /** A driver's name in a label, so a long one leaves room for the email address. */
-    private const NAME_LENGTH = 100;
 
     /**
      * @param  array<string, mixed>|null  $before
@@ -36,7 +32,7 @@ class Audit
 
         return AdminAuditLog::query()->create([
             'staff_id' => $staff?->id,
-            'staff_name' => $staff !== null ? mb_substr($staff->name, 0, self::LABEL_LENGTH) : 'Command line',
+            'staff_name' => $staff !== null ? mb_substr($staff->name, 0, self::LABEL_LENGTH) : StaffLog::COMMAND_LINE,
             'action' => $action,
             'target_type' => $target ? class_basename($target) : null,
             'target_id' => $target?->getKey(),
@@ -46,10 +42,10 @@ class Audit
         ]);
     }
 
+    /** A name or title. Never an email address (#7456): `target_id` says which account it is. */
     private static function label(Model $target): string
     {
         return match (true) {
-            $target instanceof User => Str::limit($target->name, self::NAME_LENGTH, '…').' ('.$target->email.')',
             $target instanceof Post => $target->title,
             default => (string) ($target->getAttribute('name') ?? '#'.$target->getKey()),
         };

@@ -8,8 +8,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * One staff action in the admin panel or `hub:staff` (#4664). Rows are never edited or deleted
- * from the app.
+ * One staff action in the admin panel or `hub:staff` (#4664). Staff can't edit or delete a row.
+ * When an account is deleted, its name and email address leave the rows (`App\Admin\StaffLog`),
+ * and `hub:prune` deletes rows after two years (#7456).
  *
  * @property int $id
  * @property int|null $staff_id

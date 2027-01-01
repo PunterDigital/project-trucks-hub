@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Admin\Housekeeping;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,7 @@ class DevicesController extends Controller
         return Inertia::render('settings/Devices', [
             'devices' => $tokens,
             'jobsSynced' => $request->user()->deliveries()->count(),
+            'idleDays' => Housekeeping::IDLE_APP_DAYS,
         ]);
     }
 

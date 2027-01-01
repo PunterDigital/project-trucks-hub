@@ -48,7 +48,7 @@ function deleteJobs() {
         <Heading
             variant="small"
             title="Download your data"
-            description="Everything the Hub holds about you (account, company, applications, linked apps, passkeys, live status and every synced job) as one JSON file"
+            description="What the Hub holds about you (account, company, applications, reports you sent, linked apps, sessions, passkeys, live status and every synced job) as one JSON file"
         />
         <Button
             as="a"

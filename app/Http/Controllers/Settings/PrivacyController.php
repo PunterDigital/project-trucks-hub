@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CompanyApplication;
 use App\Models\CompanyAward;
 use App\Models\CompanyEvent;
+use App\Models\CompanyInvite;
 use App\Models\CompanyPost;
 use App\Models\CompanyRemoval;
 use App\Models\Delivery;
@@ -15,12 +16,14 @@ use App\Models\DeliveryComment;
 use App\Models\DeliveryKudos;
 use App\Models\EventRsvp;
 use App\Models\JobDecision;
+use App\Models\Report;
 use App\Models\User;
 use App\Support\ImageStore;
 use App\Support\LinkPreview;
 use App\Sync\JobDecisions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -71,7 +74,31 @@ class PrivacyController extends Controller
     }
 
     /**
-     * Everything stored about one driver. Secrets (password hash, 2FA secrets, token hashes,
+     * Browsers that are signed in (#7456).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function sessions(User $user): array
+    {
+        if (config('session.driver') !== 'database') {
+            return [];
+        }
+
+        return DB::table((string) config('session.table', 'sessions'))
+            ->where('user_id', $user->id)
+            ->orderByDesc('last_activity')
+            ->get(['ip_address', 'user_agent', 'last_activity'])
+            ->map(fn (object $s) => [
+                'ip_address' => $s->ip_address,
+                'browser' => $s->user_agent,
+                'last_active_at' => Carbon::createFromTimestamp((int) $s->last_activity)->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Everything stored about one driver, except the staff log (the privacy page says so). Secrets (password hash, 2FA secrets, token hashes,
      * passkey keys) are left out: they are useless outside the Hub.
      *
      * @return array<string, mixed>
@@ -88,13 +115,17 @@ class PrivacyController extends Controller
                 'email' => $user->email,
                 'email_verified_at' => $user->email_verified_at?->toIso8601String(),
                 'profile_private' => $user->profile_private,
+                'show_on_map' => (bool) $user->show_on_map,
                 'steam_id' => $user->steam_id,
                 'avatar_url' => $user->avatar_url,
                 // An uploaded picture (#4644), as the address it is served from.
                 'uploaded_avatar' => $user->avatar_path === null ? null : url(ImageStore::url($user->avatar_path)),
                 'two_factor_enabled' => $user->two_factor_confirmed_at !== null,
                 'created_at' => $user->created_at?->toIso8601String(),
+                'suspended_at' => $user->suspended_at?->toIso8601String(),
+                'suspension_reason' => $user->suspension_reason,
             ],
+            'sessions' => self::sessions($user),
             'company' => $user->membership === null ? null : [
                 'name' => $user->membership->company->name,
                 'slug' => $user->membership->company->slug,
@@ -131,6 +162,35 @@ class PrivacyController extends Controller
                 ->map(fn (CompanyRemoval $r) => [
                     'company' => $r->company->name,
                     'removed_at' => $r->updated_at?->toIso8601String(),
+                ])
+                ->all(),
+            // Invite links they made (#7456), without the secret part: only its hash is stored.
+            'company_invites' => CompanyInvite::query()
+                ->with('company')
+                ->where('created_by', $user->id)
+                ->orderBy('id')
+                ->get()
+                ->map(fn (CompanyInvite $i) => [
+                    'company' => $i->company->name,
+                    'created_at' => $i->created_at?->toIso8601String(),
+                    'expires_at' => $i->expires_at?->toIso8601String(),
+                    'max_uses' => $i->max_uses,
+                    'uses' => $i->uses,
+                    'revoked_at' => $i->revoked_at?->toIso8601String(),
+                ])
+                ->all(),
+            // Reports they sent (#7456). What staff noted is theirs, as the privacy page says.
+            'reports_sent' => Report::query()
+                ->where('reporter_id', $user->id)
+                ->orderBy('id')
+                ->get()
+                ->map(fn (Report $r) => [
+                    'about' => $r->typeLabel().' #'.$r->reportable_id,
+                    'reason' => $r->reason->value,
+                    'details' => $r->details,
+                    'status' => $r->status,
+                    'created_at' => $r->created_at?->toIso8601String(),
+                    'resolved_at' => $r->resolved_at?->toIso8601String(),
                 ])
                 ->all(),
             // Kudos and comments the driver gave on jobs (#4646).

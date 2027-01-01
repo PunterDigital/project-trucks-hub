@@ -33,3 +33,6 @@ Schedule::command('hub:monthly-awards')->monthlyOn(1, '00:40')->withoutOverlappi
 
 // Expired link requests, stale live statuses, old log files (#4667). Also buttons on the Storage page.
 Schedule::command('hub:prune')->dailyAt('00:25')->withoutOverlapping();
+
+// Password links that expired (#7456): each row holds an email address.
+Schedule::command('auth:clear-resets')->dailyAt('00:35')->withoutOverlapping();
