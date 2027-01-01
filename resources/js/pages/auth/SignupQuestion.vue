@@ -41,7 +41,9 @@ defineOptions({
             </label>
             <InputError :message="errors.answer" />
         </fieldset>
-        <Button type="submit" class="w-full" :disabled="processing">Save</Button>
+        <Button type="submit" class="w-full" :disabled="processing"
+            >Save</Button
+        >
     </Form>
     <Form v-bind="store.form()" v-slot="{ processing }" class="mt-2">
         <Button

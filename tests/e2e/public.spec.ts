@@ -78,7 +78,8 @@ test('registration asks for a username and lower-cases it', async ({
     await page.getByLabel('Confirm password').fill('password');
     await page.getByRole('button', { name: 'Create account' }).click();
 
-    // New accounts verify their email before the dashboard.
+    // One optional question (#8704), then new accounts verify their email before the dashboard.
+    await page.getByRole('button', { name: 'Skip' }).click();
     await expect(page).toHaveURL(/\/email\/verify$/);
     await page.goto('/drivers/rita-r');
     await expect(

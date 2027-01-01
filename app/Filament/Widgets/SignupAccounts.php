@@ -26,14 +26,14 @@ class SignupAccounts extends TableWidget
                 TextColumn::make('name')->label('Driver')
                     ->description(fn (User $record): ?string => $record->username)
                     ->searchable(['name', 'username']),
-                TextColumn::make('created_at')->label('Signed up')->dateTime()->sortable(),
+                TextColumn::make('created_at')->label('Signed up')->date()->dateTimeTooltip()->sortable(),
                 TextColumn::make('link')->label('Link')
                     ->state(fn (User $record): string => SignupLabel::name($record->signup_label)),
                 TextColumn::make('answer')->label('How they heard about us')
                     ->state(fn (User $record): ?string => $record->heard_from?->label())
                     ->placeholder('—'),
-                TextColumn::make('first_delivery_at')->label('First delivery')->dateTime()->placeholder('—'),
-                TextColumn::make('last_delivery_at')->label('Last delivery')->dateTime()->placeholder('—'),
+                TextColumn::make('first_delivery_at')->label('First delivery')->date()->dateTimeTooltip()->placeholder('—'),
+                TextColumn::make('last_delivery_at')->label('Last delivery')->date()->dateTimeTooltip()->placeholder('—'),
                 IconColumn::make('active')->label('Active')->boolean()
                     ->state(fn (User $record): bool => SignupSources::isActive($record->getAttribute('last_delivery_at'))),
             ]);
