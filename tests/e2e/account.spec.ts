@@ -65,7 +65,10 @@ test('a company with only its owner in it goes with the account', async ({
     await expect(page.locator('[data-test="company-goes-too"]')).toHaveText(
         'Your company Solo Spedition is deleted too: you are its only member.',
     );
-    await page.getByRole('dialog').getByLabel('Password').fill('password');
+    await page
+        .getByRole('dialog')
+        .getByLabel('Password', { exact: true })
+        .fill('password');
     await page.locator('[data-test="confirm-delete-user-button"]').click();
     await expect(page).toHaveURL(/\/$/);
 
