@@ -166,7 +166,7 @@ class AdminPanelTest extends TestCase
 
         $this->assertSame(0, $driver->tokens()->count());
 
-        $log = AdminAuditLog::query()->sole();
+        $log = AdminAuditLog::query()->where('action', '!=', 'user.viewed')->sole();
         $this->assertSame('user.linked_apps_revoked', $log->action);
         $this->assertSame($staff->id, $log->staff_id);
         $this->assertSame('User', $log->target_type);

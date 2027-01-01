@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Enums\CompanyRole;
+use App\Enums\SecurityEventType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
@@ -10,6 +11,7 @@ use App\Models\Company;
 use App\Models\User;
 use App\Notifications\SecurityNotice;
 use App\Support\PasswordConfirmation;
+use App\Support\SecurityLog;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -81,6 +83,10 @@ class ProfileController extends Controller
         }
 
         $request->user()->save();
+
+        if ($request->user()->wasChanged('email')) {
+            SecurityLog::record(SecurityEventType::EmailChanged, $request->user());
+        }
 
         if ($oldEmail !== null) {
             Notification::route('mail', $oldEmail)->notify(SecurityNotice::emailChanged($request->user()));

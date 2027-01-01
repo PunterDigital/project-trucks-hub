@@ -126,6 +126,15 @@ without a full build.
   can't follow a redirect to another site). A new email needs `current_password`, or a recent
   confirmation without a password. `SecurityNotice` tells the driver (Steam) or the old, confirmed
   address (email); it has no off switch, unlike `HubNotice`.
+- Sign-in records (#7448): `security_events` (user, event, IP address, time; 90 days) through
+  `App\Support\SecurityLog`. Framework events are listened to there, controllers call
+  `record()`, or `tell()` for changes that also send a `SecurityNotice` (password, two-factor).
+  Never store what was typed: a failed sign-in without an account has no user and nothing else.
+  Logging someone in again that isn't a sign-in goes through `withoutSignIn()`. No page shows IP
+  addresses, only the driver's own export and, on the server,
+  `php artisan hub:security-log {username} [--days=90]` (an entry in the staff log). Data exports
+  aren't recorded. In the admin panel only the driver's own page shows the email address, and
+  opening it is a `user.viewed` entry. Tests: `SecurityLogTest`.
 - Steam profile link (#7458): `users.show_steam_profile`, off for everyone until they switch it on
   (Settings → Profile, only shown with Steam linked); unlinking Steam switches it off again. Pages
   take it from `User::publicSteamUrl()`, never from `steam_id`. Drivers with Steam linked got one
@@ -284,7 +293,7 @@ without a full build.
   `hub:prune` (00:25) runs all three without auditing, plus (#5734) deleting **read** bell
   notices created over 90 days ago (`Housekeeping::pruneReadNotifications`; unread ones stay)
   and (#7445) link-preview images drawn over 7 days ago, and (#7456) staff log entries over 2 years
-  old and linked apps that haven't connected for 180 days. `auth:clear-resets`
+  old and linked apps that haven't connected for 180 days, and (#7448) sign-in records over 90 days old. `auth:clear-resets`
   is scheduled next to it.
 - Tests: `StoragePageTest` (fake public disk, temp folders for log and folder-size checks).
 - System → Data usage (`DataUsage`, slug `data-usage`): `App\Http\Middleware\RecordApiUsage`
