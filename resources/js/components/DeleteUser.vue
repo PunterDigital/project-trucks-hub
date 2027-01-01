@@ -48,9 +48,8 @@ const passwordInput = useTemplateRef('passwordInput');
             You own
             <Link :href="companyPage(ownedCompany.slug)" class="underline">{{
                 ownedCompany.name
-            }}</Link
-            >, and other drivers are in it. Make one of them the owner, or
-            delete the company, before you delete your account.
+            }}</Link>, and other drivers are in it. Make one of them the owner,
+            or delete the company, before you delete your account.
         </p>
         <div
             v-else

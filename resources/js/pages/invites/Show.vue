@@ -80,8 +80,8 @@ defineOptions({
                         <Link
                             :href="showCompany(viewer.otherCompany.slug)"
                             class="font-medium hover:underline"
-                            >{{ viewer.otherCompany.name }}</Link
-                        >. Leave it first to join {{ company.name }}.
+                            >{{ viewer.otherCompany.name }}</Link>. Leave it
+                        first to join {{ company.name }}.
                     </p>
                     <template v-else-if="viewer.signedIn">
                         <p class="text-sm">

@@ -1013,4 +1013,7 @@ database, so a spec can't count on what an earlier file did. One part here: `npm
   build (the starter kit's `bunny()` step stays removed). `fonts.spec.ts` checks light and dark.
 - Starter-kit pages reading `auth.user` must handle `null`: the sidebar and public pages
   render for guests.
+- Flash messages (`Inertia::flash('toast', …)`) show only where the layout has a `<Toaster />`: the
+  app layout and the login pages' layout do (#8904, `flash.spec.ts`). `app.ts` imports the layouts
+  itself; if they ever load on their own, a message can come before the toaster and get lost.
 - Nested Inertia layouts: page `defineOptions({ layout: { breadcrumbs } })` only.
