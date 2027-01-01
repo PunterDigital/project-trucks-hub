@@ -17,6 +17,10 @@ test('the download page links straight to the installer', async ({
         '19915b3a',
     );
 
+    await expect(
+        page.getByText('The .exe is signed by PunterDigital Limited.'),
+    ).toBeVisible();
+
     const exe = page.locator('[data-test="download-exe"]');
     await expect(exe).toHaveAttribute('href', '/download/windows');
     await expect(page.locator('[data-test="download-msi"]')).toHaveAttribute(
