@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Admin\Moderation;
 use App\Enums\CompanyRole;
+use App\Enums\ImageKind;
 use App\Models\Company;
 use App\Models\User;
 use App\Support\ImageStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use InvalidArgumentException;
 use Tests\TestCase;
 
 /** Avatars, company logos and banners (#4644). */
@@ -224,8 +226,20 @@ class ImageUploadTest extends TestCase
         $response = $this->get($url);
         $response->assertOk();
         $response->assertHeader('Content-Type', 'image/webp');
-        $this->assertStringContainsString('immutable', (string) $response->headers->get('Cache-Control'));
+        // A year in the browser, an hour in shared caches (#7431).
+        $cache = (string) $response->headers->get('Cache-Control');
+        foreach (['public', 'immutable', 'max-age=31536000', 's-maxage=3600'] as $part) {
+            $this->assertStringContainsString($part, $cache);
+        }
         $this->assertSame([], $response->headers->getCookies());
+    }
+
+    public function test_a_picture_that_is_too_large_is_refused_before_it_is_decoded(): void
+    {
+        $file = UploadedFile::fake()->image('wide.png', ImageStore::MAX_SIDE + 1, 1);
+
+        $this->expectException(InvalidArgumentException::class);
+        ImageStore::store($file, ImageKind::Avatar);
     }
 
     public function test_media_refuses_anything_but_stored_pictures(): void
