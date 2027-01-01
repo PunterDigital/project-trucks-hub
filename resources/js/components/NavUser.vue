@@ -16,11 +16,13 @@ import {
 } from '@/components/ui/sidebar';
 import UserInfo from '@/components/UserInfo.vue';
 import UserMenuContent from '@/components/UserMenuContent.vue';
-import { login, register } from '@/routes';
+import { useSignupLinks } from '@/composables/useSignupLinks';
+import { login } from '@/routes';
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 const { isMobile, state } = useSidebar();
+const { register } = useSignupLinks();
 </script>
 
 <template>

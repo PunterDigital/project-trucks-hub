@@ -11,6 +11,7 @@ use App\Support\AutoRefresh;
 use App\Support\Feed;
 use App\Support\Leaderboard;
 use App\Support\Period;
+use App\Support\SignupLabel;
 use App\Support\Stats;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -69,7 +70,7 @@ class HomeController extends Controller
                     ->all()
                 : [],
             'topDrivers' => fn () => Leaderboard::drivers(Period::Week, 'distance', 5),
-            'downloadUrl' => route('download'),
+            'downloadUrl' => route('download', SignupLabel::query(SignupLabel::forPage($request))),
             'refreshOnly' => AutoRefresh::only(self::LIVE_PROPS),
         ]);
     }

@@ -21,6 +21,8 @@ declare module '@inertiajs/core' {
             auth: Auth;
             sidebarOpen: boolean;
             steamEnabled: boolean;
+            /** The sign-up label in this page's own address (#8704). */
+            signupLabel: string | null;
             [key: string]: unknown;
         };
     }

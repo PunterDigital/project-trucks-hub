@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\SteamController;
 use App\Http\Responses\NeutralPasswordResetLinkResponse;
 use App\Http\Responses\NeutralPasswordResetResponse;
 use App\Http\Responses\SignedOutResponse;
+use App\Http\Responses\SignedUpResponse;
 use App\Support\ClientNetwork;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as FilamentLogoutResponse;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -21,6 +22,7 @@ use Inertia\Inertia;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
+use Laravel\Fortify\Contracts\RegisterResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\VerifyPasskey as PackageVerifyPasskey;
@@ -35,6 +37,9 @@ class FortifyServiceProvider extends ServiceProvider
         // Signing out, here or in the admin panel, clears the page data in the browser's history.
         $this->app->singleton(LogoutResponse::class, SignedOutResponse::class);
         $this->app->bind(FilamentLogoutResponse::class, SignedOutResponse::class);
+
+        // Signing up goes to the one optional question first (#8704).
+        $this->app->singleton(RegisterResponse::class, SignedUpResponse::class);
 
         // Card 5532: "Forgot password" doesn't say whether an address has an account.
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, NeutralPasswordResetLinkResponse::class);

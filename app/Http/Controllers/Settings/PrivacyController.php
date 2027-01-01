@@ -21,6 +21,7 @@ use App\Models\SecurityEvent;
 use App\Models\User;
 use App\Support\ImageStore;
 use App\Support\LinkPreview;
+use App\Support\SignupLabel;
 use App\Sync\JobDecisions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -124,6 +125,9 @@ class PrivacyController extends Controller
                 'uploaded_avatar' => $user->avatar_path === null ? null : url(ImageStore::url($user->avatar_path)),
                 'two_factor_enabled' => $user->two_factor_confirmed_at !== null,
                 'created_at' => $user->created_at?->toIso8601String(),
+                // Where they found us (#8704): the link's label and their answer after sign-up.
+                'signup_label' => SignupLabel::name($user->signup_label),
+                'heard_about_us_from' => $user->heard_from?->label(),
                 'suspended_at' => $user->suspended_at?->toIso8601String(),
                 'suspension_reason' => $user->suspension_reason,
             ],

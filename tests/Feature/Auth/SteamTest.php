@@ -141,7 +141,7 @@ class SteamTest extends TestCase
             'name' => 'Big Rig Dave',
             'username' => 'Big-Rig-Dave',
             'email' => 'dave@example.com',
-        ])->assertRedirect(route('dashboard'));
+        ])->assertRedirect(route('signup-question.show'));
 
         $user = User::query()->sole();
         $this->assertAuthenticatedAs($user);

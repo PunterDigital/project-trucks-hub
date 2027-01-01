@@ -136,6 +136,17 @@ without a full build.
   `php artisan hub:security-log {username} [--days=90]` (an entry in the staff log). Data exports
   aren't recorded. In the admin panel only the driver's own page shows the email address, and
   opening it is a `user.viewed` entry. Tests: `SecurityLogTest`.
+- Where new drivers come from (#8704): a link we post carries a label (`/?from=reddit_01`, the list
+  is `config/signup.php`; add one there before posting its link). `App\Support\SignupLabel` checks
+  it every time. It travels only in the address: `useSignupLinks()` builds the links to home,
+  download and register, `SignupLabelField` is the form's hidden field, and Steam gets it inside the
+  signed `return_to`, next to the state. Use those for a new link to one of the three pages. It is
+  never in a cookie, browser storage or the session (`App\Http\Middleware\StartSession` takes it
+  out of the stored page address). `users.signup_label` is set only when an account is created
+  (`none` without a label, null from before). `/welcome` asks the one optional question
+  (`users.heard_from`). Staff see both on Admin → Sign-ups (`App\Admin\SignupSources`), nobody
+  else. The privacy page describes all of this in Shay's own words: a change here needs his OK.
+  Tests: `SignupSourceTest`, `SignupsPageTest`, `signup-source.spec.ts`.
 - Steam profile link (#7458): `users.show_steam_profile`, off for everyone until they switch it on
   (Settings → Profile, only shown with Steam linked); unlinking Steam switches it off again. Pages
   take it from `User::publicSteamUrl()`, never from `steam_id`. Drivers with Steam linked got one
