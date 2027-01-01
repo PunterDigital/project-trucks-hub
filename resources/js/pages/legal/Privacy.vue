@@ -221,14 +221,13 @@ defineOptions({
             <Link :href="privacySettings()">Settings → Privacy</Link> you can
             download what we hold about you as a file, or delete all your synced
             jobs and keep your account. The file doesn't include the log of
-            staff actions. Deleting your account (Settings →
-            Profile) removes your profile, jobs, live status, linked apps,
-            company memberships, applications, kudos, comments and follows
-            straight away. If you own a company, hand it over or delete it
-            first; a company with nobody else in it is deleted with your
-            account. If staff did something with your account, the log entry
-            stays for the rest of its two years with your account number instead
-            of your name.
+            staff actions. Deleting your account (Settings → Profile) removes
+            your profile, jobs, live status, linked apps, company memberships,
+            applications, kudos, comments and follows straight away. If you own
+            a company, hand it over or delete it first; a company with nobody
+            else in it is deleted with your account. If staff did something with
+            your account, the log entry stays for the rest of its two years with
+            your account number instead of your name.
         </p>
         <p>
             An app that hasn't connected for 180 days is unlinked. You can link
