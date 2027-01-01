@@ -12,6 +12,7 @@ use App\Support\LinkPreview;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -239,6 +240,16 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
     public function hasPassword(): bool
     {
         return $this->password_set_at !== null;
+    }
+
+    /**
+     * After the answer (#7428): the form takes as long with an account as without one.
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        defer(fn () => $this->notify(new ResetPassword($token)))->always();
     }
 
     /** Set a password the driver chose and remember that they did. */

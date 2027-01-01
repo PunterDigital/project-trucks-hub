@@ -12,6 +12,7 @@ use App\Support\CompanyAwards;
 use App\Support\LinkPreview;
 use App\Support\Period;
 use App\Support\Stats;
+use App\Support\TextInput;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -24,7 +25,7 @@ class DriverController extends Controller
 
     public function index(Request $request): Response
     {
-        $search = trim((string) $request->query('search', ''));
+        $search = TextInput::of($request->query('search'));
 
         $drivers = User::query()
             ->visibleTo($request->user())

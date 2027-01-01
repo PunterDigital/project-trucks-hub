@@ -19,8 +19,8 @@ class RefuseListInput
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->routeIs('login.store', 'register.store', 'password.email', 'password.update')) {
-            foreach (['email', 'password', 'token'] as $field) {
+        if ($request->routeIs('login.store', 'register.store', 'password.email', 'password.update', 'steam.store')) {
+            foreach (['name', 'username', 'email', 'password', 'token'] as $field) {
                 if (is_array($request->input($field))) {
                     throw ValidationException::withMessages([
                         $field => __('validation.string', ['attribute' => $field]),

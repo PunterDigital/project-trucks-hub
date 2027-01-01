@@ -119,14 +119,17 @@ return [
     | Sign-up and password reset limits (card 5532)
     |--------------------------------------------------------------------------
     |
-    | Per IP address. App\Http\Middleware\ThrottleAccountRequests applies
-    | them to Fortify's POST /register and POST /forgot-password.
+    | Per network, email changes per driver. Applied by
+    | App\Http\Middleware\ThrottleAccountRequests.
     |
     */
 
     'account_limits' => [
         'register_per_hour' => (int) (env('AUTH_REGISTER_PER_HOUR') ?: 5),
         'password_resets_per_minute' => (int) (env('AUTH_PASSWORD_RESETS_PER_MINUTE') ?: 6),
+        'new_passwords_per_minute' => 6,
+        'steam_sign_ups_per_minute' => 6,
+        'email_changes_per_hour' => 10,
     ],
 
 ];

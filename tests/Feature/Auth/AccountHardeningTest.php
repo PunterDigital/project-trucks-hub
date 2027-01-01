@@ -48,6 +48,67 @@ class AccountHardeningTest extends TestCase
             ->assertSessionHasErrors(['email' => 'Too many attempts. Please try again in 1 minute.']);
     }
 
+    public function test_a_new_password_gives_one_answer_when_the_link_doesnt_work(): void
+    {
+        $user = User::factory()->create();
+
+        foreach ([$user->email, 'nobody@example.com'] as $email) {
+            $this->post(route('password.update'), $this->newPassword($email))
+                ->assertSessionHasErrors(['email' => __(Password::INVALID_TOKEN)]);
+            $this->postJson(route('password.update'), $this->newPassword($email))
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.email.0', __(Password::INVALID_TOKEN));
+        }
+    }
+
+    public function test_new_passwords_are_limited_per_network(): void
+    {
+        for ($i = 1; $i <= 6; $i++) {
+            $this->post(route('password.update'), $this->newPassword("nobody{$i}@example.com"))
+                ->assertSessionHasErrors(['email' => __(Password::INVALID_TOKEN)]);
+        }
+
+        $this->post(route('password.update'), $this->newPassword('nobody7@example.com'))
+            ->assertSessionHasErrors(['email' => 'Too many attempts. Please try again in 1 minute.']);
+    }
+
+    public function test_steam_sign_ups_are_limited_per_network(): void
+    {
+        $taken = User::factory()->create();
+        $form = ['name' => 'Steam Driver', 'username' => 'steam-driver', 'email' => $taken->email];
+
+        for ($i = 1; $i <= 6; $i++) {
+            $this->withSession(['steam_signup' => ['steam_id' => '76561198000000001', 'nickname' => 'x', 'avatar' => null]])
+                ->post(route('steam.store'), $form)->assertSessionHasErrors('email');
+        }
+
+        $this->post(route('steam.store'), $form)
+            ->assertSessionHasErrors(['email' => 'Too many attempts. Please try again in 1 minute.']);
+    }
+
+    public function test_changing_the_email_address_is_limited_per_driver_and_the_rest_of_the_profile_is_not(): void
+    {
+        $taken = User::factory()->create();
+        $user = User::factory()->create();
+        $form = ['name' => 'New Name', 'username' => $user->username, 'current_password' => 'password'];
+        $this->actingAs($user);
+
+        for ($i = 1; $i <= 10; $i++) {
+            $this->patch(route('profile.update'), [...$form, 'email' => $taken->email])->assertSessionHasErrors('email');
+        }
+
+        $this->patch(route('profile.update'), [...$form, 'email' => 'free@example.com'])
+            ->assertSessionHasErrors(['email' => 'Too many attempts. Please try again in 60 minutes.']);
+        $this->patch(route('profile.update'), [...$form, 'email' => $user->email])->assertSessionHasNoErrors();
+        $this->assertSame('New Name', $user->refresh()->name);
+    }
+
+    /** @return array<string, string> */
+    private function newPassword(string $email): array
+    {
+        return ['token' => 'wrong', 'email' => $email, 'password' => 'newpassword123', 'password_confirmation' => 'newpassword123'];
+    }
+
     public function test_forgot_password_answers_the_same_for_an_unknown_address(): void
     {
         Notification::fake();
