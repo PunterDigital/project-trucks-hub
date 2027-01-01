@@ -6,6 +6,7 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Controllers\Auth\SteamController;
 use App\Http\Responses\NeutralPasswordResetLinkResponse;
+use App\Support\ClientNetwork;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -96,7 +97,7 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             // This runs before RefuseListInput, so a list (email[]=x) still gets here (#6362).
             $username = $request->input(Fortify::username());
-            $throttleKey = Str::transliterate(Str::lower(is_string($username) ? $username : '').'|'.$request->ip());
+            $throttleKey = Str::transliterate(Str::lower(is_string($username) ? $username : '').'|'.ClientNetwork::of($request->ip()));
 
             return Limit::perMinute(5)->by($throttleKey);
         });
@@ -105,7 +106,7 @@ class FortifyServiceProvider extends ServiceProvider
             $credential = $request->input('credential.id');
 
             return Limit::perMinute(10)->by(
-                (is_string($credential) && $credential !== '' ? $credential : $request->session()->getId()).'|'.$request->ip(),
+                (is_string($credential) && $credential !== '' ? $credential : $request->session()->getId()).'|'.ClientNetwork::of($request->ip()),
             );
         });
     }

@@ -79,7 +79,7 @@ Route::get('companies', [CompanyController::class, 'index'])->middleware('thrott
 // Company invite links (#5221): the page is public, so a guest sees what they're invited to.
 Route::get('invite/{token}', [CompanyInviteController::class, 'show'])
     ->where('token', CompanyInvite::TOKEN_PATTERN)
-    ->middleware('throttle:30,1')
+    ->middleware('throttle:invite-page')
     ->name('invites.show');
 // Company events and convoys (#4648).
 Route::get('events', [CompanyEventController::class, 'index'])->name('events.index');

@@ -8,6 +8,7 @@ use App\Models\CompanyEvent;
 use App\Models\Delivery;
 use App\Models\Post;
 use App\Models\User;
+use App\Support\ClientNetwork;
 use App\Support\ImageStore;
 use App\Support\LinkPreview;
 use App\Support\PublicLimits;
@@ -58,6 +59,7 @@ class PublicLimitsTest extends TestCase
             'driver search' => ['public-search', '/drivers?search=x'],
             'company search' => ['public-search', '/companies?search=x'],
             'event calendar' => ['event-calendar', '/events/999999.ics'],
+            'invite page' => ['invite-page', '/invite/'.str_repeat('a', 40)],
         ];
     }
 
@@ -99,9 +101,16 @@ class PublicLimitsTest extends TestCase
 
     public function test_an_ipv6_block_counts_as_one_visitor(): void
     {
-        $this->assertSame(PublicLimits::network('2001:db8:1:2::1'), PublicLimits::network('2001:db8:1:2:ffff::9'));
-        $this->assertNotSame(PublicLimits::network('2001:db8:1:2::1'), PublicLimits::network('2001:db8:1:3::1'));
-        $this->assertSame('203.0.113.5', PublicLimits::network('203.0.113.5'));
+        $this->assertSame('2001:db8:1:2::/64', ClientNetwork::of('2001:db8:1:2:ffff::9'));
+        $this->assertSame('2001:db8:1:3::/64', ClientNetwork::of('2001:0DB8:0001:0003::1'));
+        $this->assertSame('203.0.113.5', ClientNetwork::of('203.0.113.5'));
+        $this->assertSame('203.0.113.5', ClientNetwork::of('::ffff:203.0.113.5'));
+        $this->assertSame('', ClientNetwork::of(null));
+
+        $max = PublicLimits::PER_MINUTE['sitemap'];
+        $this->visitor('2001:db8:1:2::1')->get('/sitemap.xml')->assertHeader('X-RateLimit-Remaining', (string) ($max - 1));
+        $this->visitor('2001:db8:1:2:ffff::9')->get('/sitemap.xml')->assertHeader('X-RateLimit-Remaining', (string) ($max - 2));
+        $this->visitor('2001:db8:1:3::1')->get('/sitemap.xml')->assertHeader('X-RateLimit-Remaining', (string) ($max - 1));
     }
 
     public function test_the_sitemap_is_built_once_an_hour(): void
