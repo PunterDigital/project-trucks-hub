@@ -114,6 +114,54 @@ test('the VTC rules guide: jump to the template, copy it, and read it on a phone
     ).toBeLessThanOrEqual(0);
 });
 
+test('the convoys guide: links jump to their headings, and it fits on a phone', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/guides/ets2-convoys-and-events');
+    await expect(
+        page.getByRole('heading', {
+            level: 1,
+            name: 'Does Euro Truck Simulator 2 have multiplayer?',
+        }),
+    ).toBeVisible();
+    // This guide has no list of questions, so no empty heading for it either.
+    await expect(page.locator('[data-test="guide-faq"]')).toHaveCount(0);
+
+    for (const [link, hash, name] of [
+        ['hosts a session', 'how-do-i-host-a-convoy-session', /^How do I host/],
+        [
+            'planning a convoy on our Hub',
+            'plan-a-convoy-for-your-group',
+            /^Plan a convoy/,
+        ],
+        ['Add a route map', 'add-a-route-map', /^Add a route map/],
+    ] as const) {
+        await page
+            .locator('[data-test="guide-body"]')
+            .getByRole('link', { name: link })
+            .click();
+        await expect(page).toHaveURL(new RegExp(`#${hash}$`));
+        await expect(page.getByRole('heading', { name })).toBeInViewport();
+    }
+
+    const pictures = page.locator('[data-test="guide-body"] figure img');
+    await expect(pictures).toHaveCount(3);
+    for (const picture of await pictures.all()) {
+        await picture.scrollIntoViewIfNeeded();
+        await expect
+            .poll(() =>
+                picture.evaluate((i: HTMLImageElement) => i.naturalWidth),
+            )
+            .toBe(2400);
+    }
+    expect(
+        await page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth,
+        ),
+    ).toBeLessThanOrEqual(0);
+});
+
 test('an unknown guide is a 404', async ({ page }) => {
     const response = await page.request.get('/guides/no-such-guide');
     expect(response.status()).toBe(404);

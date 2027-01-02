@@ -23,7 +23,7 @@ const { copy, copied } = useClipboard({ legacy: true });
     <Head :title="guide.title" />
 
     <article class="guide" data-test="guide">
-        <h1>{{ guide.title }}</h1>
+        <h1>{{ guide.heading }}</h1>
         <p class="text-sm text-muted-foreground">
             Updated
             <time :datetime="guide.updated">{{ guide.updated_label }}</time>
@@ -51,7 +51,12 @@ const { copy, copied } = useClipboard({ legacy: true });
             </template>
         </div>
 
-        <section class="mt-10" aria-labelledby="faq" data-test="guide-faq">
+        <section
+            v-if="guide.faq.length"
+            class="mt-10"
+            aria-labelledby="faq"
+            data-test="guide-faq"
+        >
             <h2 id="faq" class="guide-h2">Questions</h2>
             <div v-for="item in guide.faq" :key="item.question" class="mt-5">
                 <h3 class="font-semibold">{{ item.question }}</h3>
@@ -131,7 +136,8 @@ const { copy, copied } = useClipboard({ legacy: true });
     font-weight: 600;
     margin-top: 2rem;
 }
-.guide-body :deep(h2) {
+.guide-body :deep(h2),
+.guide-body :deep(h3) {
     scroll-margin-top: 5rem;
 }
 .guide-body {
@@ -164,6 +170,9 @@ const { copy, copied } = useClipboard({ legacy: true });
     margin-top: 0.5rem;
     font-size: 0.875rem;
     color: var(--muted-foreground);
+}
+.guide-body :deep(.guide-table) {
+    overflow-x: auto;
 }
 .guide-body :deep(th) {
     text-align: left;

@@ -242,6 +242,7 @@ class Seo
         $site = ['@type' => 'Organization', 'name' => (string) config('app.name'), 'url' => self::url('')];
         $url = self::url('guides/'.$guide['slug']);
         $cover = Guides::cover($guide);
+        $faq = $guide['faq'] ?? [];
 
         return [
             [
@@ -256,15 +257,15 @@ class Seo
                 'author' => $site,
                 'publisher' => $site,
             ],
-            [
+            ...($faq === [] ? [] : [[
                 '@context' => 'https://schema.org',
                 '@type' => 'FAQPage',
                 'mainEntity' => array_map(fn (array $qa) => [
                     '@type' => 'Question',
                     'name' => $qa[0],
                     'acceptedAnswer' => ['@type' => 'Answer', 'text' => Guides::plain($qa[1])],
-                ], $guide['faq']),
-            ],
+                ], $faq),
+            ]]),
         ];
     }
 

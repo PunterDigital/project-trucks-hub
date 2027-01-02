@@ -248,6 +248,8 @@ export type GuideSummary = {
 
 /** A guide's page: the body rendered (and sanitised) on the server, plus its FAQ. */
 export type GuidePage = GuideSummary & {
+    /** The headline on the page; often the same as the title. */
+    heading: string;
     answer: string | null;
     html: string;
     /** The template in the text, as plain text for the copy button. */
