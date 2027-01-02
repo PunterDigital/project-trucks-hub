@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Post;
 use App\Support\Guides;
 use App\Support\ImageStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -44,7 +45,7 @@ class GuideTest extends TestCase
             $this->assertLessThanOrEqual(70, mb_strlen($guide['title']), "{$slug}: title too long for search results");
             $this->assertGreaterThanOrEqual(70, mb_strlen($guide['description']), $slug);
             $this->assertLessThanOrEqual(160, mb_strlen($guide['description']), "{$slug}: description over 160 characters");
-            $this->assertNotSame('', trim($guide['answer']), $slug);
+            $this->assertNotSame('', trim($guide['answer'] ?? 'no short answer'), $slug);
             $this->assertGreaterThanOrEqual(3, count($guide['faq']), "{$slug}: needs at least three questions");
             foreach ($guide['faq'] as [$question, $answer]) {
                 $this->assertStringEndsWith('?', $question, $slug);
@@ -88,7 +89,7 @@ class GuideTest extends TestCase
                 array_map(fn (array $q) => $q['name'], $faq['mainEntity']),
             );
             $this->assertSame(
-                array_map(fn (array $qa) => $qa[1], $guide['faq']),
+                array_map(fn (array $qa) => Guides::plain($qa[1]), $guide['faq']),
                 array_map(fn (array $q) => $q['acceptedAnswer']['text'], $faq['mainEntity']),
             );
 
@@ -109,14 +110,19 @@ class GuideTest extends TestCase
 
     public function test_guide_bodies_link_only_to_pages_that_exist(): void
     {
+        Post::factory()->create(['slug' => 'monthly-goals-for-your-vtc']);
+
         foreach (Guides::all() as $guide) {
-            $html = Guides::page($guide)['html'];
+            $page = Guides::page($guide);
+            $html = $page['html'].$page['html_after'].$page['more'].implode('', array_column($page['faq'], 'answer'));
             $this->assertStringNotContainsString('<script', $html, $guide['slug']);
 
             preg_match_all('#href="([^"]+)"#', $html, $m);
             foreach ($m[1] as $href) {
                 $href = html_entity_decode($href, ENT_QUOTES);
-                if (str_starts_with($href, '/')) {
+                if (str_starts_with($href, '#')) {
+                    $this->assertStringContainsString('<h2 id="'.substr($href, 1).'">', $html, "{$guide['slug']}: {$href}");
+                } elseif (str_starts_with($href, '/')) {
                     $status = $this->get(strtok($href, '#'))->status();
                     $this->assertContains($status, [200, 302], "{$guide['slug']} links to {$href} ({$status})");
                 } else {
@@ -124,6 +130,43 @@ class GuideTest extends TestCase
                 }
             }
         }
+    }
+
+    public function test_the_vtc_rules_guide_has_its_pictures_and_a_template_to_copy(): void
+    {
+        $guide = Guides::find('vtc-rules');
+        $this->assertNotNull($guide);
+        $page = Guides::page($guide);
+        $html = $page['html'].$page['html_after'];
+
+        preg_match_all('#<figure><img src="([^"]+)" alt="[^"]{40,}" width="2400" height="1260"( loading="lazy")?><figcaption>(.+?)</figcaption></figure>#', $html, $m);
+        $this->assertSame(['cover', 'distance', 'flight', 'weight'], array_map(fn (string $src) => basename($src, '.png'), $m[1]));
+        $this->assertSame(['', ' loading="lazy"', ' loading="lazy"', ' loading="lazy"'], $m[2]);
+        $this->assertSame(4, substr_count($html, '<img'));
+        foreach ($m[1] as $i => $src) {
+            $file = (string) file_get_contents(public_path($src));
+            $ai = ! str_ends_with($src, 'distance.png');
+            $this->assertSame($ai, str_contains($m[3][$i], 'Illustration made with AI'), $src);
+            // The image tool's licence: its label stays in the file.
+            $this->assertSame($ai, str_contains($file, 'caBX') && str_contains($file, 'XML:com.adobe.xmp'), $src);
+        }
+
+        $copy = (string) $page['copy'];
+        $this->assertStringStartsWith("[Company name] rules\nLast changed: [date]\n\n1. Be decent in chat", $copy);
+        $this->assertStringEndsWith("\n10. Changes: [name] asks the group, then posts the new version in [place].", $copy);
+        $this->assertCount(13, explode("\n", $copy));
+        $this->assertDoesNotMatchRegularExpression('/[*>\\\\]/', $copy);
+
+        $cover = 'https://hub.example.test/images/guides/vtc-rules/cover.png';
+        $response = $this->get('/guides/vtc-rules')->assertOk()
+            ->assertSee('<meta name="twitter:card" content="summary_large_image">', false)
+            ->assertSee('<meta name="twitter:image" content="'.$cover.'">', false)
+            ->assertSee('<meta property="og:image" content="'.$cover.'">', false);
+        $this->assertSame($cover, $this->jsonLd($response)[0]['image']);
+
+        $this->get('/guides/start-or-join-a-vtc')->assertOk()
+            ->assertSee('<meta name="twitter:card" content="summary">', false)
+            ->assertDontSee('og:image', false);
     }
 
     public function test_guides_are_in_the_sitemap(): void

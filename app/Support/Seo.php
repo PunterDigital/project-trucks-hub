@@ -14,6 +14,9 @@ use Illuminate\Http\Request;
  * loads: `SeoTest` and `seo.spec.ts` compare them. Item pages (a driver, a job, a company,
  * an event) take their title and description from the link preview, built as a guest sees the
  * item; one a guest can't see gets noindex and the generic title.
+ *
+ * @phpstan-import-type Guide from Guides
+ * @phpstan-import-type Cover from Guides
  */
 class Seo
 {
@@ -102,7 +105,7 @@ class Seo
 
     /**
      * @param  array{title: string, description: string, url: string, image: string, image_alt: string}|null  $preview
-     * @return array{title: string|null, description: string|null, canonical: string|null, index: bool, json_ld: list<array<string, mixed>>}
+     * @return array{title: string|null, description: string|null, canonical: string|null, index: bool, json_ld: list<array<string, mixed>>, image: Cover|null}
      */
     public static function forRequest(Request $request, ?array $preview): array
     {
@@ -110,7 +113,7 @@ class Seo
         $page = is_string($name) ? (self::PAGES[$name] ?? null) : null;
 
         if ($page === null || (in_array($name, self::ITEM_PAGES, true) && $preview === null)) {
-            return ['title' => null, 'description' => null, 'canonical' => null, 'index' => false, 'json_ld' => []];
+            return ['title' => null, 'description' => null, 'canonical' => null, 'index' => false, 'json_ld' => [], 'image' => null];
         }
 
         [$title, $description] = $page;
@@ -130,6 +133,7 @@ class Seo
             'canonical' => self::canonical($request),
             'index' => true,
             'json_ld' => self::jsonLd((string) $name, $request),
+            'image' => $guide !== null ? Guides::cover($guide) : null,
         ];
     }
 
@@ -218,7 +222,7 @@ class Seo
         return $article;
     }
 
-    /** @return array{slug: string, title: string, description: string, answer: string, body: string, faq: list<array{0: string, 1: string}>, updated: string, order: int}|null */
+    /** @return Guide|null */
     private static function guide(Request $request): ?array
     {
         $slug = $request->route('guide');
@@ -230,13 +234,14 @@ class Seo
      * A guide (#5151) as a schema.org Article plus its FAQ as an FAQPage, the same questions
      * and answers the page shows.
      *
-     * @param  array{slug: string, title: string, description: string, answer: string, body: string, faq: list<array{0: string, 1: string}>, updated: string, order: int}  $guide
+     * @param  Guide  $guide
      * @return list<array<string, mixed>>
      */
     public static function guideData(array $guide): array
     {
         $site = ['@type' => 'Organization', 'name' => (string) config('app.name'), 'url' => self::url('')];
         $url = self::url('guides/'.$guide['slug']);
+        $cover = Guides::cover($guide);
 
         return [
             [
@@ -247,6 +252,7 @@ class Seo
                 'url' => $url,
                 'mainEntityOfPage' => $url,
                 'dateModified' => $guide['updated'],
+                ...($cover !== null ? ['image' => $cover['url']] : []),
                 'author' => $site,
                 'publisher' => $site,
             ],
@@ -256,7 +262,7 @@ class Seo
                 'mainEntity' => array_map(fn (array $qa) => [
                     '@type' => 'Question',
                     'name' => $qa[0],
-                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => $qa[1]],
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => Guides::plain($qa[1])],
                 ], $guide['faq']),
             ],
         ];
