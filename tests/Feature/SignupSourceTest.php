@@ -63,7 +63,7 @@ class SignupSourceTest extends TestCase
 
     public function test_the_list_holds_usable_labels(): void
     {
-        $this->assertSame(['test_01', 'reddit_01', 'discord_01', 'steam_01', 'truckersmp_01', 'youtube_01'], SignupLabel::all());
+        $this->assertSame(['test_01', 'reddit_01', 'discord_01', 'steam_01', 'truckersmp_01', 'youtube_01', 'instagram_01', 'scs_01', 'haulmp_01', 'guide_01'], SignupLabel::all());
         foreach (SignupLabel::all() as $label) {
             $this->assertMatchesRegularExpression('/^[a-z0-9_]{1,32}$/', $label);
             $this->assertNotSame(SignupLabel::NONE, $label);
@@ -273,7 +273,7 @@ class SignupSourceTest extends TestCase
         $this->get(route('signup-question.show'))->assertOk()->assertInertia(fn ($p) => $p
             ->component('auth/SignupQuestion')
             ->where('options', fn ($options) => collect($options)->pluck('label')->all() === [
-                'A friend or my VTC', 'Reddit', 'Discord', 'Steam', 'TruckersMP', 'YouTube', 'Search engine', 'AI assistant', 'Somewhere else',
+                'A friend or my VTC', 'Reddit', 'Discord', 'Steam', 'TruckersMP', 'YouTube', 'Instagram', 'SCS forum', 'Search engine', 'AI assistant', 'Somewhere else',
             ]));
         $this->post(route('signup-question.store'), ['answer' => 'pigeon'])->assertSessionHasErrors('answer');
         $this->post(route('signup-question.store'), ['answer' => 'ai'])->assertRedirect(route('companies.index'));

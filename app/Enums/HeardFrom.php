@@ -11,6 +11,8 @@ enum HeardFrom: string
     case Steam = 'steam';
     case TruckersMp = 'truckersmp';
     case YouTube = 'youtube';
+    case Instagram = 'instagram';
+    case ScsForum = 'scs_forum';
     case Search = 'search';
     case AiAssistant = 'ai';
     case Other = 'other';
@@ -24,6 +26,8 @@ enum HeardFrom: string
             self::Steam => 'Steam',
             self::TruckersMp => 'TruckersMP',
             self::YouTube => 'YouTube',
+            self::Instagram => 'Instagram',
+            self::ScsForum => 'SCS forum',
             self::Search => 'Search engine',
             self::AiAssistant => 'AI assistant',
             self::Other => 'Somewhere else',
