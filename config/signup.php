@@ -15,6 +15,10 @@ return [
         'steam_01',
         'truckersmp_01',
         'youtube_01',
+        'instagram_01',
+        'scs_01',
+        'haulmp_01',
+        'guide_01',
     ],
 
 ];
