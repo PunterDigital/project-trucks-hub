@@ -248,9 +248,15 @@ export type GuideSummary = {
 
 /** A guide's page: the body rendered (and sanitised) on the server, plus its FAQ. */
 export type GuidePage = GuideSummary & {
-    answer: string;
+    answer: string | null;
     html: string;
+    /** The template in the text, as plain text for the copy button. */
+    copy: string | null;
+    html_after: string;
+    /** Answers are rendered Markdown. */
     faq: { question: string; answer: string }[];
+    /** Rendered Markdown that replaces the list of other guides. */
+    more: string | null;
     updated: string;
     updated_label: string;
 };

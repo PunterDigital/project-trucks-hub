@@ -11,7 +11,7 @@ test('a guest finds a guide from the footer and reads it', async ({ page }) => {
     await expect(page).toHaveURL(/\/guides$/);
 
     const list = page.locator('[data-test="guide-list"]');
-    await expect(list.getByRole('link')).toHaveCount(6);
+    await expect(list.getByRole('link')).toHaveCount(7);
     await list
         .getByRole('link', { name: /How to start or join a virtual trucking/ })
         .click();
@@ -72,6 +72,46 @@ test('links inside a guide lead to other guides and the Hub pages', async ({
     await expect(page.locator('[data-test="guide-body"]')).toContainText(
         'scs-telemetry.dll',
     );
+});
+
+test('the VTC rules guide: jump to the template, copy it, and read it on a phone', async ({
+    page,
+    context,
+}) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/guides/vtc-rules');
+
+    await page.getByRole('link', { name: 'Copy the 10 rules' }).click();
+    await expect(page).toHaveURL(/#the-template$/);
+    await expect(
+        page.getByRole('heading', { name: 'The template' }),
+    ).toBeInViewport();
+
+    const button = page.locator('[data-test="guide-copy"]');
+    await button.click();
+    await expect(button).toHaveText('Copied');
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied.replaceAll('\r', '')).toContain(
+        'Last changed: [date]\n\n1. Be decent in chat',
+    );
+
+    // Every picture loads, and nothing is wider than the phone.
+    const pictures = page.locator('[data-test="guide-body"] figure img');
+    await expect(pictures).toHaveCount(4);
+    for (const picture of await pictures.all()) {
+        await picture.scrollIntoViewIfNeeded();
+        await expect
+            .poll(() =>
+                picture.evaluate((i: HTMLImageElement) => i.naturalWidth),
+            )
+            .toBe(2400);
+    }
+    expect(
+        await page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth,
+        ),
+    ).toBeLessThanOrEqual(0);
 });
 
 test('an unknown guide is a 404', async ({ page }) => {

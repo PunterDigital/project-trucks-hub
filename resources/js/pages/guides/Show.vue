@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
+import { useClipboard } from '@vueuse/core';
+import { Button } from '@/components/ui/button';
 import { download, register } from '@/routes';
 import { index, show } from '@/routes/guides';
 import type { GuidePage, GuideSummary } from '@/types/hub';
@@ -14,6 +16,7 @@ defineOptions({
 });
 
 const page = usePage();
+const { copy, copied } = useClipboard({ legacy: true });
 </script>
 
 <template>
@@ -26,18 +29,33 @@ const page = usePage();
             <time :datetime="guide.updated">{{ guide.updated_label }}</time>
         </p>
 
-        <p class="guide-answer" data-test="guide-answer">
+        <p v-if="guide.answer" class="guide-answer" data-test="guide-answer">
             {{ guide.answer }}
         </p>
 
         <!-- Rendered on the server from resources/guides, raw HTML stripped (Guides::page). -->
-        <div class="guide-body" data-test="guide-body" v-html="guide.html" />
+        <div class="guide-body" data-test="guide-body">
+            <div v-html="guide.html" />
+            <template v-if="guide.copy">
+                <Button
+                    class="mt-3"
+                    variant="outline"
+                    data-test="guide-copy"
+                    @click="copy(guide.copy)"
+                    >{{ copied ? 'Copied' : 'Copy as text' }}</Button
+                >
+                <span class="sr-only" role="status">{{
+                    copied ? 'Copied' : ''
+                }}</span>
+                <div v-html="guide.html_after" />
+            </template>
+        </div>
 
         <section class="mt-10" aria-labelledby="faq" data-test="guide-faq">
             <h2 id="faq" class="guide-h2">Questions</h2>
             <div v-for="item in guide.faq" :key="item.question" class="mt-5">
                 <h3 class="font-semibold">{{ item.question }}</h3>
-                <p class="mt-1">{{ item.answer }}</p>
+                <p class="guide-links mt-1" v-html="item.answer" />
             </div>
         </section>
 
@@ -65,12 +83,17 @@ const page = usePage();
         </aside>
 
         <nav
-            v-if="others.length"
+            v-if="guide.more || others.length"
             class="mt-10 border-t pt-6"
             aria-label="More guides"
         >
             <h2 class="guide-h2">More guides</h2>
-            <ul class="mt-3 flex flex-col gap-2">
+            <div
+                v-if="guide.more"
+                class="guide-body guide-more"
+                v-html="guide.more"
+            />
+            <ul v-else class="mt-3 flex flex-col gap-2">
                 <li v-for="other in others" :key="other.slug">
                     <Link :href="show(other.slug).url" class="hover:underline">
                         {{ other.title }}
@@ -108,8 +131,14 @@ const page = usePage();
     font-weight: 600;
     margin-top: 2rem;
 }
+.guide-body :deep(h2) {
+    scroll-margin-top: 5rem;
+}
 .guide-body {
     margin-top: 1.5rem;
+}
+.guide-body.guide-more {
+    margin-top: 0;
 }
 .guide-body :deep(h3) {
     font-size: 1.125rem;
@@ -123,6 +152,22 @@ const page = usePage();
 .guide-body :deep(table) {
     margin-top: 0.875rem;
 }
+.guide-body :deep(figure) {
+    margin-top: 1.5rem;
+}
+.guide-body :deep(img) {
+    width: 100%;
+    height: auto;
+    border-radius: 0.75rem;
+}
+.guide-body :deep(figcaption) {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
+}
+.guide-body :deep(th) {
+    text-align: left;
+}
 .guide-body :deep(ul) {
     list-style: disc;
     padding-left: 1.5rem;
@@ -134,6 +179,7 @@ const page = usePage();
 .guide-body :deep(li) {
     margin-top: 0.375rem;
 }
+.guide-links :deep(a),
 .guide-body :deep(a) {
     text-decoration: underline;
     text-underline-offset: 4px;

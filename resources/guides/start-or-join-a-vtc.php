@@ -6,7 +6,7 @@
 // and the member stats CSV against CompanyAwards and CompanyMemberStats (#5226).
 return [
     'order' => 3,
-    'updated' => '2026-11-22',
+    'updated' => '2027-01-02',
     'title' => 'How to start or join a virtual trucking company (VTC) in ETS2',
     'description' => 'Start your own Euro Truck Simulator 2 virtual trucking company on ProjectTrucks Hub, or find one to join: recruitment, roles, goals and company stats.',
     'answer' => 'Sign in to ProjectTrucks Hub, open Companies and click "New company" to start one: pick a name, a 2 to 5 character tag and how drivers join. To join one instead, open its page and click "Join company", or "Apply to join" if it takes applications. Your synced jobs then count towards the company\'s stats.',
@@ -36,6 +36,8 @@ The jobs come from [ProjectTrucks](/download): each member links the app to thei
    - **About**: optional.
    - **Recruitment**: **Applications** (drivers apply and an owner or manager decides), **Open** (anyone can join straight away) or **Closed** (no new members).
 4. Click **Create company**. You are its owner.
+
+Not sure what to ask of your drivers? [ETS2 VTC rules](/guides/vtc-rules) has 10 short rules to copy.
 
 Owners and managers can then set monthly goals on the company page, and on its edit page add a logo and banner, ask up to 10 application questions (a short or long answer, yes or no, or one option from a list, each optional or required), or connect a Discord channel, so new jobs, members and events are posted there.
 

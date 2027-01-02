@@ -14,15 +14,24 @@ use RuntimeException;
  *
  * Each file returns an array with `title` (also the page's `<Head title>`), `description`
  * (the meta description, at most 160 characters), `answer` (the short answer at the top,
- * plain text), `body` (Markdown), `faq` (a list of `[question, answer]` pairs, plain text,
- * also sent as FAQPage JSON-LD), `updated` (Y-m-d) and `order` (position on /guides).
+ * plain text, optional), `body` (Markdown), `faq` (a list of `[question, answer]` pairs, the
+ * answer one paragraph of Markdown, also sent as FAQPage JSON-LD), `updated` (Y-m-d) and
+ * `order` (position on /guides).
  *
- * @phpstan-type Guide array{slug: string, title: string, description: string, answer: string, body: string, faq: list<array{0: string, 1: string}>, updated: string, order: int}
+ * Optional (#9206): `copy` puts a button under the body's first quote that copies it as plain
+ * text, and `more` (Markdown) replaces the list of other guides at the end. A picture on its own
+ * line with a line in italics below it becomes a figure with that caption, and the first one is
+ * the page's share picture. The files are in `public/images/guides/<slug>`.
+ *
+ * @phpstan-type Guide array{slug: string, title: string, description: string, answer?: string, body: string, faq: list<array{0: string, 1: string}>, updated: string, order: int, copy?: bool, more?: string}
+ * @phpstan-type Cover array{url: string, alt: string, width: int, height: int}
  */
 class Guides
 {
     /** Guide slugs: lowercase words joined by hyphens (also the route constraint). */
     public const SLUG_PATTERN = '[a-z0-9]+(?:-[a-z0-9]+)*';
+
+    private const MARKDOWN = ['html_input' => 'strip', 'allow_unsafe_links' => false, 'max_nesting_level' => 20];
 
     /** @var list<Guide>|null */
     private static ?array $cache = null;
@@ -81,22 +90,98 @@ class Guides
      * browser print the same text.
      *
      * @param  Guide  $guide
-     * @return array{slug: string, title: string, description: string, answer: string, html: string, faq: list<array{question: string, answer: string}>, updated: string, updated_label: string}
+     * @return array{slug: string, title: string, description: string, answer: string|null, html: string, copy: string|null, html_after: string, faq: list<array{question: string, answer: string}>, more: string|null, updated: string, updated_label: string}
      */
     public static function page(array $guide): array
     {
+        $html = self::render($guide['body']);
+        $after = '';
+        if ($guide['copy'] ?? false) {
+            [$html, $after] = explode('</blockquote>', $html, 2);
+            $html .= '</blockquote>';
+        }
+
         return [
             ...self::summary($guide),
-            'answer' => $guide['answer'],
-            'html' => Str::markdown($guide['body'], [
-                'html_input' => 'strip',
-                'allow_unsafe_links' => false,
-                'max_nesting_level' => 20,
-            ]),
-            'faq' => array_map(fn (array $qa) => ['question' => $qa[0], 'answer' => $qa[1]], $guide['faq']),
+            'answer' => $guide['answer'] ?? null,
+            'html' => $html,
+            'copy' => ($guide['copy'] ?? false) ? self::quoteAsText($guide['body']) : null,
+            'html_after' => $after,
+            'faq' => array_map(fn (array $qa) => ['question' => $qa[0], 'answer' => self::inline($qa[1])], $guide['faq']),
+            'more' => isset($guide['more']) ? self::render($guide['more']) : null,
             'updated' => $guide['updated'],
             'updated_label' => Carbon::parse($guide['updated'])->format('j F Y'),
         ];
+    }
+
+    /**
+     * The guide's first picture, for link previews.
+     *
+     * @param  Guide  $guide
+     * @return Cover|null
+     */
+    public static function cover(array $guide): ?array
+    {
+        if (preg_match('#^!\[([^]]*)]\((/images/[^)]+)\)$#m', $guide['body'], $m) !== 1) {
+            return null;
+        }
+        [$width, $height] = self::size($m[2]);
+
+        return ['url' => Seo::url($m[2]), 'alt' => $m[1], 'width' => $width, 'height' => $height];
+    }
+
+    /** A Markdown answer without its markup, for structured data. */
+    public static function plain(string $markdown): string
+    {
+        return html_entity_decode(strip_tags(self::inline($markdown)), ENT_QUOTES | ENT_HTML5);
+    }
+
+    private static function inline(string $markdown): string
+    {
+        return trim(Str::inlineMarkdown($markdown, self::MARKDOWN));
+    }
+
+    /** Markdown with a link target on each h2, and each captioned picture as a figure. */
+    private static function render(string $markdown): string
+    {
+        $html = (string) preg_replace_callback(
+            '#<h2>(.*?)</h2>#',
+            fn (array $m) => '<h2 id="'.Str::slug(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5)).'">'.$m[1].'</h2>',
+            Str::markdown($markdown, self::MARKDOWN),
+        );
+
+        $first = true;
+
+        return (string) preg_replace_callback(
+            '#<p><img src="(/images/[^"]+)" alt="([^"]*)" /></p>\s*<p><em>(.*?)</em></p>#',
+            function (array $m) use (&$first): string {
+                [$width, $height] = self::size($m[1]);
+                $loading = $first ? '' : ' loading="lazy"';
+                $first = false;
+
+                return "<figure><img src=\"{$m[1]}\" alt=\"{$m[2]}\" width=\"{$width}\" height=\"{$height}\"{$loading}><figcaption>{$m[3]}</figcaption></figure>";
+            },
+            $html,
+        );
+    }
+
+    /** @return array{0: int, 1: int} */
+    private static function size(string $path): array
+    {
+        $size = is_file(public_path($path)) ? getimagesize(public_path($path)) : false;
+        if ($size === false) {
+            throw new RuntimeException("Guide picture {$path} is missing.");
+        }
+
+        return [$size[0], $size[1]];
+    }
+
+    /** The first quote of a text as people paste it into a chat: no Markdown signs. */
+    private static function quoteAsText(string $markdown): string
+    {
+        preg_match('/(?:^>.*(?:\n|$))+/m', $markdown, $m);
+
+        return trim((string) preg_replace(['/^> ?/m', '/\*\*/', '/\\\\$/m'], '', $m[0] ?? ''));
     }
 
     /** Forget the loaded files (tests). */
