@@ -46,8 +46,10 @@ class GuideTest extends TestCase
             $this->assertGreaterThanOrEqual(70, mb_strlen($guide['description']), $slug);
             $this->assertLessThanOrEqual(160, mb_strlen($guide['description']), "{$slug}: description over 160 characters");
             $this->assertNotSame('', trim($guide['answer'] ?? 'no short answer'), $slug);
-            $this->assertGreaterThanOrEqual(3, count($guide['faq']), "{$slug}: needs at least three questions");
-            foreach ($guide['faq'] as [$question, $answer]) {
+            if (isset($guide['faq'])) {
+                $this->assertGreaterThanOrEqual(3, count($guide['faq']), "{$slug}: needs at least three questions");
+            }
+            foreach ($guide['faq'] ?? [] as [$question, $answer]) {
                 $this->assertStringEndsWith('?', $question, $slug);
                 $this->assertNotSame('', trim($answer), $slug);
             }
@@ -79,25 +81,33 @@ class GuideTest extends TestCase
             $this->assertStringContainsString('<link rel="canonical" href="'.$url.'">', $html);
             $this->assertStringNotContainsString('name="robots"', $html);
 
-            [$article, $faq] = $this->jsonLd($response);
+            $questions = $guide['faq'] ?? [];
+            $data = $this->jsonLd($response);
+            $article = $data[0];
             $this->assertSame('Article', $article['@type']);
             $this->assertSame($guide['title'], $article['headline']);
             $this->assertSame($url, $article['url']);
-            $this->assertSame('FAQPage', $faq['@type']);
-            $this->assertSame(
-                array_map(fn (array $qa) => $qa[0], $guide['faq']),
-                array_map(fn (array $q) => $q['name'], $faq['mainEntity']),
-            );
-            $this->assertSame(
-                array_map(fn (array $qa) => Guides::plain($qa[1]), $guide['faq']),
-                array_map(fn (array $q) => $q['acceptedAnswer']['text'], $faq['mainEntity']),
-            );
+            if ($questions === []) {
+                $this->assertCount(1, $data, "{$guide['slug']}: no questions, so no FAQPage");
+            } else {
+                $faq = $data[1];
+                $this->assertSame('FAQPage', $faq['@type']);
+                $this->assertSame(
+                    array_map(fn (array $qa) => $qa[0], $questions),
+                    array_map(fn (array $q) => $q['name'], $faq['mainEntity']),
+                );
+                $this->assertSame(
+                    array_map(fn (array $qa) => Guides::plain($qa[1]), $questions),
+                    array_map(fn (array $q) => $q['acceptedAnswer']['text'], $faq['mainEntity']),
+                );
+            }
 
             $response->assertInertia(fn (Assert $page) => $page
                 ->component('guides/Show')
                 ->where('guide.slug', $guide['slug'])
                 ->where('guide.title', $guide['title'])
-                ->has('guide.faq', count($guide['faq']))
+                ->where('guide.heading', $guide['heading'] ?? $guide['title'])
+                ->has('guide.faq', count($questions))
                 ->has('others', count(Guides::all()) - 1));
         }
     }
@@ -117,11 +127,14 @@ class GuideTest extends TestCase
             $html = $page['html'].$page['html_after'].$page['more'].implode('', array_column($page['faq'], 'answer'));
             $this->assertStringNotContainsString('<script', $html, $guide['slug']);
 
+            preg_match_all('# id="([^"]+)"#', $html, $ids);
+            $this->assertSame(array_unique($ids[1]), $ids[1], "{$guide['slug']}: two headings with one link target");
+
             preg_match_all('#href="([^"]+)"#', $html, $m);
             foreach ($m[1] as $href) {
                 $href = html_entity_decode($href, ENT_QUOTES);
                 if (str_starts_with($href, '#')) {
-                    $this->assertStringContainsString('<h2 id="'.substr($href, 1).'">', $html, "{$guide['slug']}: {$href}");
+                    $this->assertContains(substr($href, 1), $ids[1], "{$guide['slug']}: {$href}");
                 } elseif (str_starts_with($href, '/')) {
                     $status = $this->get(strtok($href, '#'))->status();
                     $this->assertContains($status, [200, 302], "{$guide['slug']} links to {$href} ({$status})");
@@ -167,6 +180,33 @@ class GuideTest extends TestCase
         $this->get('/guides/start-or-join-a-vtc')->assertOk()
             ->assertSee('<meta name="twitter:card" content="summary">', false)
             ->assertDontSee('og:image', false);
+    }
+
+    public function test_the_convoys_guide_has_its_own_headline_and_pictures(): void
+    {
+        $guide = Guides::find('ets2-convoys-and-events');
+        $this->assertNotNull($guide);
+        $page = Guides::page($guide);
+        $this->assertSame('Does Euro Truck Simulator 2 have multiplayer? How to play with friends', $page['heading']);
+        $this->assertSame([], $page['faq']);
+        $this->assertStringContainsString('<h3 id="add-a-route-map">', $page['html']);
+        $this->assertSame(1, substr_count($page['html'], '<div class="guide-table"><table>'));
+
+        preg_match_all('#<figure><img src="([^"]+)" alt="[^"]{40,}" width="2400" height="1260"( loading="lazy")?><figcaption>(.+?)</figcaption></figure>#', $page['html'], $m);
+        $this->assertSame(['cover', 'players', 'host'], array_map(fn (string $src) => basename($src, '.png'), $m[1]));
+        $this->assertSame(3, substr_count($page['html'], '<img'));
+        foreach ($m[1] as $i => $src) {
+            $file = (string) file_get_contents(public_path($src));
+            $ai = ! str_ends_with($src, 'players.png');
+            $this->assertSame($ai, str_contains($m[3][$i], 'Illustration made with AI'), $src);
+            // The image tool's licence: its label stays in the file.
+            $this->assertSame($ai, str_contains($file, 'caBX') && str_contains($file, 'XML:com.adobe.xmp'), $src);
+        }
+
+        $cover = 'https://hub.example.test/images/guides/ets2-convoys-and-events/cover.png';
+        $this->get('/guides/ets2-convoys-and-events')->assertOk()
+            ->assertSee('<meta name="twitter:card" content="summary_large_image">', false)
+            ->assertSee('<meta property="og:image" content="'.$cover.'">', false);
     }
 
     public function test_guides_are_in_the_sitemap(): void

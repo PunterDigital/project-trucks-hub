@@ -15,15 +15,15 @@ use RuntimeException;
  * Each file returns an array with `title` (also the page's `<Head title>`), `description`
  * (the meta description, at most 160 characters), `answer` (the short answer at the top,
  * plain text, optional), `body` (Markdown), `faq` (a list of `[question, answer]` pairs, the
- * answer one paragraph of Markdown, also sent as FAQPage JSON-LD), `updated` (Y-m-d) and
- * `order` (position on /guides).
+ * answer one paragraph of Markdown, also sent as FAQPage JSON-LD; optional), `updated` (Y-m-d)
+ * and `order` (position on /guides).
  *
- * Optional (#9206): `copy` puts a button under the body's first quote that copies it as plain
+ * Optional: `heading` is the headline on the page when it differs from `title` (#9255). (#9206) `copy` puts a button under the body's first quote that copies it as plain
  * text, and `more` (Markdown) replaces the list of other guides at the end. A picture on its own
  * line with a line in italics below it becomes a figure with that caption, and the first one is
  * the page's share picture. The files are in `public/images/guides/<slug>`.
  *
- * @phpstan-type Guide array{slug: string, title: string, description: string, answer?: string, body: string, faq: list<array{0: string, 1: string}>, updated: string, order: int, copy?: bool, more?: string}
+ * @phpstan-type Guide array{slug: string, title: string, description: string, heading?: string, answer?: string, body: string, faq?: list<array{0: string, 1: string}>, updated: string, order: int, copy?: bool, more?: string}
  * @phpstan-type Cover array{url: string, alt: string, width: int, height: int}
  */
 class Guides
@@ -90,7 +90,7 @@ class Guides
      * browser print the same text.
      *
      * @param  Guide  $guide
-     * @return array{slug: string, title: string, description: string, answer: string|null, html: string, copy: string|null, html_after: string, faq: list<array{question: string, answer: string}>, more: string|null, updated: string, updated_label: string}
+     * @return array{slug: string, title: string, description: string, heading: string, answer: string|null, html: string, copy: string|null, html_after: string, faq: list<array{question: string, answer: string}>, more: string|null, updated: string, updated_label: string}
      */
     public static function page(array $guide): array
     {
@@ -103,11 +103,12 @@ class Guides
 
         return [
             ...self::summary($guide),
+            'heading' => $guide['heading'] ?? $guide['title'],
             'answer' => $guide['answer'] ?? null,
             'html' => $html,
             'copy' => ($guide['copy'] ?? false) ? self::quoteAsText($guide['body']) : null,
             'html_after' => $after,
-            'faq' => array_map(fn (array $qa) => ['question' => $qa[0], 'answer' => self::inline($qa[1])], $guide['faq']),
+            'faq' => array_map(fn (array $qa) => ['question' => $qa[0], 'answer' => self::inline($qa[1])], $guide['faq'] ?? []),
             'more' => isset($guide['more']) ? self::render($guide['more']) : null,
             'updated' => $guide['updated'],
             'updated_label' => Carbon::parse($guide['updated'])->format('j F Y'),
@@ -141,14 +142,16 @@ class Guides
         return trim(Str::inlineMarkdown($markdown, self::MARKDOWN));
     }
 
-    /** Markdown with a link target on each h2, and each captioned picture as a figure. */
+    /** Markdown with a link target on each h2 and h3, tables that scroll, and each captioned picture as a figure. */
     private static function render(string $markdown): string
     {
         $html = (string) preg_replace_callback(
-            '#<h2>(.*?)</h2>#',
-            fn (array $m) => '<h2 id="'.Str::slug(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5)).'">'.$m[1].'</h2>',
+            '#<(h[23])>(.*?)</\1>#',
+            fn (array $m) => "<{$m[1]} id=\"".Str::slug(html_entity_decode(strip_tags($m[2]), ENT_QUOTES | ENT_HTML5))."\">{$m[2]}</{$m[1]}>",
             Str::markdown($markdown, self::MARKDOWN),
         );
+        // A wide table scrolls in its own box, so the page never does on a phone.
+        $html = str_replace(['<table>', '</table>'], ['<div class="guide-table"><table>', '</table></div>'], $html);
 
         $first = true;
 
